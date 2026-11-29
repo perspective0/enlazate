@@ -40,7 +40,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
   }
   if($path==='/api/admin/digital-pages'&&$method==='POST'){
    $d=body();$title=trim((string)($d['title']??''));$type=(string)($d['page_type']??'menu');
-   if($title===''||!in_array($type,['menu','wifi','contact','reviews','maps','whatsapp'],true))json_response(['message'=>'Título o tipo de página inválido'],422);
+   if($title===''||!in_array($type,['menu','wifi','contact','reviews','maps','whatsapp','linktree'],true))json_response(['message'=>'Título o tipo de página inválido'],422);
    $content=is_array($d['content']??null)?$d['content']:[];
    if(isset($content['url'])&&$content['url']!==''&&(!filter_var($content['url'],FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($content['url'],PHP_URL_SCHEME)),['http','https'],true)))json_response(['message'=>'El enlace debe comenzar con http:// o https://'],422);
    if($type==='wifi'&&trim((string)($content['network']??''))==='')json_response(['message'=>'El nombre de la red Wi-Fi es obligatorio'],422);

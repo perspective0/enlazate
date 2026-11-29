@@ -1,67 +1,32 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowUpRight,
+  AtSign,
+  BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   Copy,
   ExternalLink,
-  MapPin,
-  Phone,
+  Eye,
+  EyeOff,
+  Globe,
+  Link2,
   Mail,
+  MapPin,
+  MessageCircle,
+  Music2,
+  Phone,
+  QrCode,
+  Send,
   Star,
   Wifi,
-  BookOpen,
 } from "lucide-react";
 import "./digitalpage.css";
-import { WiFiCardPremium } from "./components/WiFiCardPremium";
-
-function WiFiCard({
-  network,
-  password,
-  background = "#f0f9ff",
-  color = "#2a7ae2",
-}: {
-  network?: string;
-  password?: string;
-  background?: string;
-  color?: string;
-}) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = () => {
-    if (password) {
-      void navigator.clipboard?.writeText(password).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      });
-    }
-  };
-
-  return (
-    <main className="digital-action wifi-card" style={{ background }}>
-      <Wifi size={38} className="wifi-icon" style={{ color }} />
-      <p className="wifi-label">Red</p>
-      <strong className="wifi-ssid" style={{ color }}>
-        {network || "Wi‑Fi"}
-      </strong>
-      <p className="wifi-label">Contraseña</p>
-      <div className="wifi-pass">
-        {password || "Consulta al personal"}
-        {password && (
-          <button
-            aria-label="Copiar contraseña"
-            className="copy-btn"
-            onClick={copy}
-          >
-            <Copy size={15} />
-          </button>
-        )}
-        {copied && <span className="copy-notice">Copiada</span>}
-      </div>
-    </main>
-  );
-}
+import "./linktree.css";
 
 const MENU_ITEMS_PER_PAGE = 6;
+
 type MenuItem = {
   id: number;
   name: string;
@@ -77,9 +42,187 @@ type Page = {
   business_name: string | null;
   logo_url: string | null;
   cover_url: string | null;
-  content: Record<string, string> | null;
+  content: Record<string, any> | null;
   categories: MenuCategory[];
 };
+
+const typeMeta: Record<
+  string,
+  { label: string; Icon: typeof Wifi; tagline: string }
+> = {
+  menu: {
+    label: "Menú digital",
+    Icon: BookOpen,
+    tagline: "Carta actualizada al instante",
+  },
+  wifi: {
+    label: "Acceso Wi-Fi",
+    Icon: Wifi,
+    tagline: "Conéctate en un toque",
+  },
+  contact: {
+    label: "Contacto",
+    Icon: Phone,
+    tagline: "Hablemos cuando quieras",
+  },
+  reviews: {
+    label: "Reseñas",
+    Icon: Star,
+    tagline: "Tu opinión nos ayuda a crecer",
+  },
+  maps: {
+    label: "Ubicación",
+    Icon: MapPin,
+    tagline: "Ven a visitarnos",
+  },
+  whatsapp: {
+    label: "WhatsApp",
+    Icon: MessageCircle,
+    tagline: "Atención directa y rápida",
+  },
+  linktree: {
+    label: "Enlaces",
+    Icon: Link2,
+    tagline: "Todo tu mundo en un solo lugar",
+  },
+};
+
+function money(value: number | string | null | undefined) {
+  if (value === null || value === undefined || value === "") return "";
+  return `RD$ ${Number(value).toLocaleString("es-DO", {
+    minimumFractionDigits: 2,
+  })}`;
+}
+
+function prettyPhone(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1"))
+    return `+1 ${digits.slice(1, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  return `+${digits}`;
+}
+
+function initials(value: string) {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+type PageLink = { label?: string; url?: string };
+type LinkBrand = { key: string; test: RegExp };
+const linkBrands: LinkBrand[] = [
+  { key: "instagram", test: /instagram\.com/i },
+  { key: "facebook", test: /facebook\.com|fb\.me/i },
+  { key: "tiktok", test: /tiktok\.com/i },
+  { key: "youtube", test: /youtube\.com|youtu\.be/i },
+  { key: "linkedin", test: /linkedin\.com/i },
+  { key: "x", test: /twitter\.com|x\.com/i },
+  { key: "threads", test: /threads\.net/i },
+  { key: "telegram", test: /t\.me|telegram\./i },
+  { key: "whatsapp", test: /wa\.me|whatsapp\.com/i },
+  { key: "maps", test: /maps\.google|goo\.gl\/maps/i },
+  { key: "mail", test: /^mailto:/i },
+  { key: "phone", test: /^tel:/i },
+];
+
+function linkBrand(url: string): LinkBrand {
+  return (
+    linkBrands.find((brand) => brand.test.test(url)) || {
+      key: "web",
+      test: /./,
+    }
+  );
+}
+
+function BrandMark({ name, size = 17 }: { name: string; size?: number }) {
+  const base = { width: size, height: size, viewBox: "0 0 24 24" };
+  switch (name) {
+    case "instagram":
+      return (
+        <svg {...base} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.2" cy="6.9" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "facebook":
+      return (
+        <svg {...base} fill="currentColor" aria-hidden="true">
+          <path d="M15 3h-1.9A4.1 4.1 0 0 0 9 7.1V10H6.5v3H9v8h3v-8h3l.7-3H12V7.3c0-.7.4-1.1 1.1-1.1H15V3Z" />
+        </svg>
+      );
+    case "youtube":
+      return (
+        <svg {...base} fill="currentColor" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="4" />
+          <path d="M10 9.2 15.5 12 10 14.8V9.2Z" fill="#fff" />
+        </svg>
+      );
+    case "linkedin":
+      return (
+        <svg {...base} fill="currentColor" aria-hidden="true">
+          <path d="M4.8 3h14.4A1.8 1.8 0 0 1 21 4.8v14.4A1.8 1.8 0 0 1 19.2 21H4.8A1.8 1.8 0 0 1 3 19.2V4.8A1.8 1.8 0 0 1 4.8 3Zm1.9 5.1a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM5.5 12v6.5H8V12H5.5Zm4.3 0v6.5h2.5v-3.4c0-1 .4-1.6 1.3-1.6s1.2.6 1.2 1.6v3.4H17v-3.9c0-2.1-1.1-3-2.7-3-1.2 0-1.9.6-2.2 1.3V12h-2.3Z" />
+        </svg>
+      );
+    case "x":
+      return (
+        <svg {...base} fill="currentColor" aria-hidden="true">
+          <path d="M17.6 3h3.1l-6.8 7.8L22 21h-6.3l-4.9-6.3L5.2 21H2.1l7.2-8.2L2 3h6.4l4.5 5.9L17.6 3Zm-1.1 16.1h1.7L7.4 4.8H5.6l10.9 14.3Z" />
+        </svg>
+      );
+    case "tiktok":
+      return <Music2 size={size} aria-hidden="true" />;
+    case "threads":
+      return <AtSign size={size} aria-hidden="true" />;
+    case "telegram":
+      return <Send size={size} aria-hidden="true" />;
+    case "whatsapp":
+      return <MessageCircle size={size} aria-hidden="true" />;
+    case "maps":
+      return <MapPin size={size} aria-hidden="true" />;
+    case "mail":
+      return <Mail size={size} aria-hidden="true" />;
+    case "phone":
+      return <Phone size={size} aria-hidden="true" />;
+    default:
+      return <Globe size={size} aria-hidden="true" />;
+  }
+}
+function linkHost(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "Enlace";
+  }
+}
+
+function parseLinks(content: Record<string, any>): PageLink[] {
+  if (!Array.isArray(content.links)) return [];
+  return content.links
+    .map((link: PageLink) => ({
+      label: String(link?.label ?? "").trim(),
+      url: String(link?.url ?? "").trim(),
+    }))
+    .filter((link: PageLink) => /^https?:\/\//i.test(link.url || ""));
+}
+
+async function copyValue(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    document.execCommand("copy");
+    field.remove();
+  }
+}
+
 export default function DigitalPage({
   api,
   slug,
@@ -92,6 +235,9 @@ export default function DigitalPage({
   const [categoryPages, setCategoryPages] = useState<Record<number, number>>(
     {},
   );
+  const [showPass, setShowPass] = useState(false);
+  const [copied, setCopied] = useState("");
+
   useEffect(() => {
     let cancelled = false;
     fetch(`${api}/api/digital-pages/${slug}`)
@@ -120,232 +266,591 @@ export default function DigitalPage({
       cancelled = true;
     };
   }, [api, slug]);
-  if (error) return <div className="digital-error">{error}</div>;
-  if (!page) return <div className="loading">Cargando…</div>;
+
+  const flashCopy = (value: string, key: string) => {
+    void copyValue(value).then(() => {
+      setCopied(key);
+      window.setTimeout(() => setCopied(""), 1800);
+    });
+  };
+
+  if (error)
+    return (
+      <div className="dp-state">
+        <MapPin size={26} />
+        <strong>No encontramos esta página</strong>
+        <p>{error}</p>
+      </div>
+    );
+  if (!page) return <div className="dp-state">Cargando…</div>;
+
+  const meta = typeMeta[page.page_type] ?? typeMeta.contact;
   const content = page.content || {};
   const categories = page.categories || [];
   const externalUrl =
     content.url && /^https?:\/\//i.test(content.url) ? content.url : "";
-  return (
-    <div
-      className={`digital-page ${page.page_type}${page.page_type === "menu" && page.cover_url ? " has-cover" : ""}`}
-    >
-      {page.page_type === "wifi" && page.cover_url && (
-        <div
-          className="wifi-cover-wrapper"
-          style={{ backgroundImage: `url(${page.cover_url})` }}
-        >
-          {page.logo_url && (
-            <img className="wifi-logo-overlay" src={page.logo_url} alt="" />
+  const brandName = page.business_name || page.title;
+  const itemsCount = categories.reduce(
+    (total, category) => total + (category.items?.length || 0),
+    0,
+  );
+  const phoneNumber = content.phone || "";
+  const waNumber = externalUrl.match(/wa\.me\/(\d+)/)?.[1] || "";
+  const TypeIcon = meta.Icon;
+
+  if (page.page_type === "linktree") {
+    const links = parseLinks(content);
+    const socials = links.filter((link) => linkBrand(link.url || "").key !== "web");
+    return (
+      <div className="digital-page dp linktree">
+        <div className="lt-hero">
+          {page.cover_url && (
+            <img className="lt-cover" src={page.cover_url} alt="" />
+          )}
+          <span className="lt-veil" aria-hidden="true" />
+          <span className="lt-badge">
+            <Link2 size={12} />
+            Enlaces
+          </span>
+        </div>
+        <div className="lt-body">
+          {page.logo_url ? (
+            <img className="lt-avatar" src={page.logo_url} alt="" />
+          ) : (
+            <span className="lt-avatar lt-avatar-fallback" aria-hidden="true">
+              {initials(brandName)}
+            </span>
+          )}
+          {page.business_name && (
+            <p className="lt-eyebrow">{page.business_name}</p>
+          )}
+          <h1 className="lt-name">{page.title}</h1>
+          {page.subtitle && <p className="lt-bio">{page.subtitle}</p>}
+          {links.length === 0 ? (
+            <div className="dp-empty">
+              <Link2 size={24} />
+              <strong>Pronto tendremos enlaces aquí</strong>
+              <p>Estamos preparando todos nuestros accesos directos.</p>
+            </div>
+          ) : (
+            <nav className="lt-links" aria-label={`Enlaces de ${brandName}`}>
+              {links.map((link, index) => {
+                const brand = linkBrand(link.url || "");
+                return (
+                  <a
+                    className="lt-link"
+                    key={`${link.url}-${index}`}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ animationDelay: `${index * 45}ms` }}
+                  >
+                    <span className="lt-link-icon" data-brand={brand.key}>
+                      <BrandMark name={brand.key} />
+                    </span>
+                    <span className="lt-link-copy">
+                      <strong>{link.label || linkHost(link.url || "")}</strong>
+                      <small>{linkHost(link.url || "")}</small>
+                    </span>
+                    <ArrowUpRight size={16} className="lt-link-arrow" />
+                  </a>
+                );
+              })}
+            </nav>
+          )}
+          {socials.length > 0 && (
+            <div className="lt-socials" aria-label="Redes sociales">
+              {socials.map((link, index) => {
+                const brand = linkBrand(link.url || "");
+                return (
+                  <a
+                    className="lt-social"
+                    key={`social-${link.url}-${index}`}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={link.label || brand.key}
+                    data-brand={brand.key}
+                  >
+                    <BrandMark name={brand.key} />
+                  </a>
+                );
+              })}
+            </div>
           )}
         </div>
-      )}
-      {page.page_type !== "wifi" && page.cover_url && (
-        <img className="digital-cover" src={page.cover_url} alt="" />
-      )}
-      <header className="digital-head">
-        {page.page_type !== "wifi" && page.logo_url && (
-          <img src={page.logo_url} alt="" />
+        <footer className="digital-footer dp-footer lt-footer">
+          <span className="dp-footer-mark">ENLÁZATE</span>
+          <span className="powered-by">Powered by Francisco Leocadio</span>
+        </footer>
+      </div>
+    );
+  }
+
+  const chips: string[] = [];
+  if (page.page_type === "menu") {
+    chips.push(
+      `${categories.length} ${categories.length === 1 ? "sección" : "secciones"}`,
+      `${itemsCount} ${itemsCount === 1 ? "producto" : "productos"}`,
+    );
+  }
+  if (page.page_type === "wifi" && content.network)
+    chips.push(`Red: ${content.network}`, content.password ? "Con contraseña" : "Red abierta");
+  if (page.page_type === "contact") {
+    if (content.phone) chips.push(content.phone);
+    if (content.email) chips.push(content.email);
+  }
+  if (page.page_type === "maps") chips.push("Cómo llegar", "Google Maps");
+  if (page.page_type === "reviews") chips.push("Reseñas verificadas", "Google");
+  if (page.page_type === "whatsapp")
+    chips.push(
+      waNumber ? prettyPhone(waNumber) : "Chat directo",
+      "Respuesta rápida",
+    );
+
+  return (
+    <div className={`digital-page dp ${page.page_type}`}>
+      <div className="dp-hero">
+        {page.cover_url && (
+          <img className="dp-hero-media" src={page.cover_url} alt="" />
         )}
-        {page.business_name && <p className="eyebrow">{page.business_name}</p>}
-        {page.page_type === "wifi" ? (
-          <section className="wifi-header-premium">
-            <h1>{page.title}</h1>
-            {page.subtitle && <p>{page.subtitle}</p>}
-          </section>
-        ) : (
-          <>
-            <h1>{page.title}</h1>
-            {page.subtitle && <p>{page.subtitle}</p>}
-          </>
-        )}
-      </header>
-      {page.page_type === "menu" && (
-        <main className="digital-menu">
-          {categories.length === 0 ? (
-            <div className="digital-menu-empty">
-              <BookOpen size={24} />
-              <p>El menú se está preparando.</p>
+        <span className="dp-hero-glow" aria-hidden="true" />
+        <div className="dp-hero-inner">
+          <div className="dp-topline">
+            <span className="dp-badge">
+              <TypeIcon size={13} />
+              {meta.label}
+            </span>
+            <span className="dp-tagline">{meta.tagline}</span>
+          </div>
+          <div className="dp-identity">
+            {page.logo_url ? (
+              <img className="dp-logo" src={page.logo_url} alt="" />
+            ) : (
+              <span className="dp-monogram" aria-hidden="true">
+                {initials(brandName)}
+              </span>
+            )}
+            <div className="dp-heading">
+              {page.business_name && (
+                <p className="dp-eyebrow">{page.business_name}</p>
+              )}
+              <h1 className="dp-title">{page.title}</h1>
+              {page.subtitle && <p className="dp-sub">{page.subtitle}</p>}
             </div>
-          ) : (
-            categories.map((category) => {
-              const items = category.items || [];
-              const totalPages = Math.ceil(items.length / MENU_ITEMS_PER_PAGE);
-              const currentPage = Math.min(
-                categoryPages[category.id] || 1,
-                Math.max(totalPages, 1),
-              );
-              const startIndex = (currentPage - 1) * MENU_ITEMS_PER_PAGE;
-              return (
-                <section key={category.id}>
-                  <h2>{category.name}</h2>
-                  {items.length === 0 ? (
-                    <p className="digital-menu-category-empty">Próximamente</p>
-                  ) : (
-                    items
-                      .slice(startIndex, startIndex + MENU_ITEMS_PER_PAGE)
-                      .map((item) => (
-                        <article
-                          className={
-                            item.image_url ? "with-image" : "without-image"
-                          }
-                          key={item.id}
-                        >
-                          {item.image_url && (
-                            <img
-                              className="digital-menu-item-image"
-                              src={item.image_url}
-                              alt={item.name}
-                              loading="lazy"
-                            />
-                          )}
-                          <div className="digital-menu-item-copy">
-                            <h3>{item.name}</h3>
-                            {item.description && <p>{item.description}</p>}
-                          </div>
-                          {item.price_dop !== null && item.price_dop !== "" && (
-                            <strong>
-                              RD${" "}
-                              {Number(item.price_dop).toLocaleString("es-DO", {
-                                minimumFractionDigits: 2,
-                              })}
-                            </strong>
-                          )}
-                        </article>
-                      ))
-                  )}
-                  {totalPages > 1 && (
-                    <nav
-                      className="digital-menu-pagination"
-                      aria-label={`Paginación de ${category.name}`}
-                    >
-                      <button
-                        type="button"
-                        aria-label={`Página anterior de ${category.name}`}
-                        disabled={currentPage === 1}
-                        onClick={() =>
-                          setCategoryPages((pages) => ({
-                            ...pages,
-                            [category.id]: currentPage - 1,
-                          }))
-                        }
-                      >
-                        <ChevronLeft size={16} /> Anterior
-                      </button>
-                      <span aria-live="polite">
-                        Página {currentPage} de {totalPages}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Página siguiente de ${category.name}`}
-                        disabled={currentPage === totalPages}
-                        onClick={() =>
-                          setCategoryPages((pages) => ({
-                            ...pages,
-                            [category.id]: currentPage + 1,
-                          }))
-                        }
-                      >
-                        Siguiente <ChevronRight size={16} />
-                      </button>
-                    </nav>
-                  )}
-                </section>
-              );
-            })
+          </div>
+          {chips.length > 0 && (
+            <ul className="dp-chips">
+              {chips.map((chip) => (
+                <li className="dp-chip" key={chip}>
+                  <Check size={12} />
+                  {chip}
+                </li>
+              ))}
+            </ul>
           )}
-        </main>
-      )}
-      {page.page_type === "wifi" && (
-        <WiFiCardPremium
-          network={content.network}
-          password={content.password}
-          background="#e8f4ff"
-          color="#0066cc"
-        />
-      )}
-      {page.page_type === "contact" && (
-        <section className="digital-action contact-section fade-in">
-          <div className="contact-intro">
-            <div className="contact-icons">
-              {content.phone && (
-                <div className="contact-icon-box">
-                  <Phone size={23} />
+        </div>
+      </div>
+
+      <div className="dp-body">
+        {page.page_type === "menu" && (
+          <main className="dp-menu">
+            {categories.length === 0 ? (
+              <div className="dp-empty">
+                <BookOpen size={24} />
+                <strong>El menú se está preparando</strong>
+                <p>Vuelve en un momento para descubrir la carta completa.</p>
+              </div>
+            ) : (
+              <>
+                <nav className="dp-tabs" aria-label="Secciones del menú">
+                  {categories.map((category) => (
+                    <a
+                      className="dp-tab"
+                      key={category.id}
+                      href={`#seccion-${category.id}`}
+                    >
+                      {category.name}
+                      <span>{category.items?.length || 0}</span>
+                    </a>
+                  ))}
+                </nav>
+                {categories.map((category, categoryIndex) => {
+                  const items = category.items || [];
+                  const totalPages = Math.max(
+                    Math.ceil(items.length / MENU_ITEMS_PER_PAGE),
+                    1,
+                  );
+                  const currentPage = Math.min(
+                    categoryPages[category.id] || 1,
+                    totalPages,
+                  );
+                  const startIndex =
+                    (currentPage - 1) * MENU_ITEMS_PER_PAGE;
+                  return (
+                    <section
+                      className="dp-menu-section"
+                      id={`seccion-${category.id}`}
+                      key={category.id}
+                    >
+                      <header className="dp-menu-head">
+                        <span className="dp-menu-index">
+                          {String(categoryIndex + 1).padStart(2, "0")}
+                        </span>
+                        <h2>{category.name}</h2>
+                        <span className="dp-menu-count">
+                          {items.length}{" "}
+                          {items.length === 1 ? "producto" : "productos"}
+                        </span>
+                      </header>
+                      {items.length === 0 ? (
+                        <p className="dp-menu-empty">Próximamente</p>
+                      ) : (
+                        <div className="dp-items">
+                          {items
+                            .slice(startIndex, startIndex + MENU_ITEMS_PER_PAGE)
+                            .map((item) => (
+                              <article
+                                className={`dp-item${item.image_url ? " with-image" : ""}`}
+                                key={item.id}
+                              >
+                                {item.image_url && (
+                                  <img
+                                    className="dp-item-img"
+                                    src={item.image_url}
+                                    alt={item.name}
+                                    loading="lazy"
+                                  />
+                                )}
+                                <div className="dp-item-copy">
+                                  <h3 className="dp-item-name">{item.name}</h3>
+                                  {item.description && (
+                                    <p className="dp-item-desc">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </div>
+                                {money(item.price_dop) && (
+                                  <strong className="dp-item-price">
+                                    {money(item.price_dop)}
+                                  </strong>
+                                )}
+                              </article>
+                            ))}
+                        </div>
+                      )}
+                      {totalPages > 1 && (
+                        <nav
+                          className="dp-pager"
+                          aria-label={`Páginas de ${category.name}`}
+                        >
+                          <button
+                            type="button"
+                            aria-label={`Página anterior de ${category.name}`}
+                            disabled={currentPage === 1}
+                            onClick={() =>
+                              setCategoryPages((pages) => ({
+                                ...pages,
+                                [category.id]: currentPage - 1,
+                              }))
+                            }
+                          >
+                            <ChevronLeft size={15} /> Anterior
+                          </button>
+                          <span aria-live="polite">
+                            {currentPage} / {totalPages}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Página siguiente de ${category.name}`}
+                            disabled={currentPage === totalPages}
+                            onClick={() =>
+                              setCategoryPages((pages) => ({
+                                ...pages,
+                                [category.id]: currentPage + 1,
+                              }))
+                            }
+                          >
+                            Siguiente <ChevronRight size={15} />
+                          </button>
+                        </nav>
+                      )}
+                    </section>
+                  );
+                })}
+              </>
+            )}
+          </main>
+        )}
+
+        {page.page_type === "wifi" && (
+          <main className="dp-panel dp-wifi">
+            <div className="dp-wifi-head">
+              <span className="dp-wifi-glyph">
+                <Wifi size={26} />
+              </span>
+              <p className="dp-label">Red disponible</p>
+              <h2 className="dp-wifi-ssid">{content.network || "Wi‑Fi"}</h2>
+              <p className="dp-hint">
+                {content.password
+                  ? "Escanea el código o copia la contraseña para entrar."
+                  : "Esta red no requiere contraseña."}
+              </p>
+            </div>
+            {content.password && (
+              <div className="dp-pass-block">
+                <span className="dp-label">Contraseña</span>
+                <div className="dp-pass-row">
+                  <code className="dp-pass-value">
+                    {showPass ? content.password : "•".repeat(Math.max(content.password.length, 8))}
+                  </code>
+                  <button
+                    type="button"
+                    className="dp-icon-btn"
+                    onClick={() => setShowPass((value) => !value)}
+                    aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  >
+                    {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="dp-icon-btn"
+                    onClick={() => flashCopy(content.password, "pass")}
+                    aria-label="Copiar contraseña"
+                  >
+                    {copied === "pass" ? <Check size={16} /> : <Copy size={16} />}
+                  </button>
                 </div>
+                <span className={`dp-copied${copied === "pass" ? " show" : ""}`}>
+                  Contraseña copiada
+                </span>
+              </div>
+            )}
+            <div className="dp-qr-block">
+              <QrCode size={15} />
+              <p className="dp-label">Escanea para conectar</p>
+              <img
+                className="dp-qr"
+                alt={`Código QR para conectarse a ${content.network || "la red Wi-Fi"}`}
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
+                  `WIFI:T:WPA;S:${content.network || ""};P:${content.password || ""};;`,
+                )}`}
+              />
+            </div>
+            <ol className="dp-steps">
+              <li>
+                <span className="dp-step-num">1</span>
+                Abre los ajustes de Wi-Fi en tu teléfono.
+              </li>
+              <li>
+                <span className="dp-step-num">2</span>
+                Escanea el código o elige la red {content.network || "Wi‑Fi"}.
+              </li>
+              <li>
+                <span className="dp-step-num">3</span>
+                Escribe la contraseña y listo.
+              </li>
+            </ol>
+          </main>
+        )}
+
+        {page.page_type === "contact" && (
+          <main className="dp-contact">
+            <p className="dp-intro">Elige el canal que prefieras.</p>
+            <div className="dp-methods">
+              {content.phone && (
+                <a className="dp-method" href={`tel:${content.phone.replace(/[^\d+]/g, "")}`}>
+                  <span className="dp-method-icon">
+                    <Phone size={19} />
+                  </span>
+                  <span className="dp-method-body">
+                    <span className="dp-label">Teléfono</span>
+                    <strong>{content.phone}</strong>
+                    <span className="dp-method-cta">
+                      Llamar ahora <ArrowUpRight size={13} />
+                    </span>
+                  </span>
+                </a>
               )}
               {content.email && (
-                <div className="contact-icon-box">
-                  <Mail size={23} />
-                </div>
+                <a className="dp-method" href={`mailto:${content.email}`}>
+                  <span className="dp-method-icon">
+                    <Mail size={19} />
+                  </span>
+                  <span className="dp-method-body">
+                    <span className="dp-label">Correo</span>
+                    <strong>{content.email}</strong>
+                    <span className="dp-method-cta">
+                      Escribir correo <ArrowUpRight size={13} />
+                    </span>
+                  </span>
+                </a>
               )}
             </div>
-
-            <h2>Estamos a tu disposición</h2>
-            <p>Comunícate con nosotros a través de tu canal preferido.</p>
-          </div>
-
-          <div className="contact-buttons">
-            {content.phone && (
-              <a
-                className="button contact-button"
-                href={`tel:${content.phone}`}
-              >
-                <Phone size={18} className="button-icon" />
-                <span>Llamar</span>
-              </a>
-            )}
-
-            {content.email && (
-              <a
-                className="button secondary contact-button"
-                href={`mailto:${content.email}`}
-              >
-                <Mail size={18} className="button-icon" />
-                <span>Enviar correo</span>
-              </a>
-            )}
-
+            <div className="dp-cta-row">
+              {content.phone && (
+                <a className="dp-btn" href={`tel:${content.phone.replace(/[^\d+]/g, "")}`}>
+                  <Phone size={16} /> Llamar
+                </a>
+              )}
+              {content.email && (
+                <button
+                  type="button"
+                  className="dp-btn dp-btn--ghost"
+                  onClick={() => flashCopy(content.email, "email")}
+                >
+                  {copied === "email" ? <Check size={16} /> : <Copy size={16} />}
+                  {copied === "email" ? "Correo copiado" : "Copiar correo"}
+                </button>
+              )}
+            </div>
             {!content.phone && !content.email && (
-              <p className="contact-placeholder">
-                Los datos de contacto estarán disponibles próximamente.
-              </p>
+              <div className="dp-empty">
+                <Phone size={24} />
+                <strong>Contacto en preparación</strong>
+                <p>Muy pronto publicaremos nuestros datos de contacto.</p>
+              </div>
             )}
-          </div>
-        </section>
-      )}
-      {["reviews", "maps", "whatsapp"].includes(page.page_type) && (
-        <main className="digital-action">
-          <div className="digital-icon">
-            {page.page_type === "reviews" ? (
-              <Star />
-            ) : page.page_type === "maps" ? (
-              <MapPin />
-            ) : (
-              <ExternalLink />
-            )}
-          </div>
-          {externalUrl ? (
-            <a
-              className="button"
-              href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {page.page_type === "reviews"
-                ? "Dejar una reseña"
-                : page.page_type === "maps"
-                  ? "Abrir en Google Maps"
-                  : "Contactar por WhatsApp"}
-            </a>
-          ) : (
-            <p>Este enlace estará disponible próximamente.</p>
-          )}
-        </main>
-      )}
+            <p className="dp-note">
+              Te responderemos lo antes posible.
+            </p>
+          </main>
+        )}
 
-      <footer className="digital-footer">
-        <div className="powered-by">Impulsado por ENLÁZATE</div>
-        <div className="footer-author">By Francisco Leocadio</div>
+        {page.page_type === "reviews" && (
+          <main className="dp-review">
+            <div className="dp-stars" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((star) => (
+                <Star key={star} size={20} fill="currentColor" />
+              ))}
+            </div>
+            <h2>¿Disfrutaste tu visita?</h2>
+            <blockquote className="dp-quote">
+              “Cada reseña nos ayuda a mejorar y a que más personas nos
+              encuentren.”
+            </blockquote>
+            {externalUrl ? (
+              <a
+                className="dp-btn dp-btn--lg"
+                href={externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Star size={17} /> Dejar una reseña
+              </a>
+            ) : (
+              <p className="dp-note">El enlace de reseñas estará disponible pronto.</p>
+            )}
+            <p className="dp-note">
+              Solo te toma un minuto y significa mucho para {brandName}.
+            </p>
+          </main>
+        )}
+
+        {page.page_type === "maps" && (
+          <main className="dp-map-card">
+            <div className="dp-map" aria-hidden="true">
+              <span className="dp-map-grid" />
+              <span className="dp-map-route" />
+              <span className="dp-map-pin">
+                <MapPin size={22} />
+              </span>
+            </div>
+            <p className="dp-label">Estamos aquí</p>
+            <h2>{page.business_name || page.title}</h2>
+            {content.address && <p className="dp-address">{content.address}</p>}
+            <div className="dp-cta-row">
+              {externalUrl ? (
+                <a
+                  className="dp-btn"
+                  href={externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MapPin size={16} /> Abrir en Google Maps
+                </a>
+              ) : (
+                <p className="dp-note">La ubicación estará disponible pronto.</p>
+              )}
+              {externalUrl && (
+                <button
+                  type="button"
+                  className="dp-btn dp-btn--ghost"
+                  onClick={() => flashCopy(externalUrl, "maps")}
+                >
+                  {copied === "maps" ? <Check size={16} /> : <Copy size={16} />}
+                  {copied === "maps" ? "Enlace copiado" : "Copiar enlace"}
+                </button>
+              )}
+            </div>
+            <p className="dp-note">Se abre tu app de mapas en una pestaña nueva.</p>
+          </main>
+        )}
+
+        {page.page_type === "whatsapp" && (
+          <main className="dp-whatsapp">
+            <div className="dp-chat" aria-hidden="true">
+              <span className="dp-chat-avatar">
+                {initials(brandName) || <MessageCircle size={18} />}
+              </span>
+              <div className="dp-bubble">
+                <strong>{brandName}</strong>
+                <p>¡Hola! 👋 ¿En qué te podemos ayudar hoy?</p>
+                <span className="dp-bubble-time">En línea</span>
+              </div>
+            </div>
+            <h2>Escríbenos por WhatsApp</h2>
+            <p className="dp-hint">
+              {waNumber
+                ? `Conversación directa al ${prettyPhone(waNumber)}.`
+                : "Atención personalizada al instante."}
+            </p>
+            <div className="dp-cta-row">
+              {externalUrl ? (
+                <a
+                  className="dp-btn dp-btn--wa dp-btn--lg"
+                  href={externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MessageCircle size={17} /> Abrir chat
+                </a>
+              ) : (
+                <p className="dp-note">El chat estará disponible pronto.</p>
+              )}
+              {waNumber && (
+                <button
+                  type="button"
+                  className="dp-btn dp-btn--ghost"
+                  onClick={() => flashCopy(prettyPhone(waNumber), "wa")}
+                >
+                  {copied === "wa" ? <Check size={16} /> : <Copy size={16} />}
+                  {copied === "wa" ? "Número copiado" : "Copiar número"}
+                </button>
+              )}
+            </div>
+            <p className="dp-note">Respondemos normalmente en pocos minutos.</p>
+          </main>
+        )}
+
+        <div className="dp-share">
+          <span>Comparte esta página</span>
+          <button
+            type="button"
+            className="dp-share-btn"
+            onClick={() => flashCopy(window.location.href, "page")}
+            aria-label="Copiar enlace de esta página"
+          >
+            {copied === "page" ? <Check size={14} /> : <ExternalLink size={14} />}
+            {copied === "page" ? "Enlace copiado" : "Copiar enlace"}
+          </button>
+        </div>
+      </div>
+
+      <footer className="digital-footer dp-footer">
+        <span className="dp-footer-mark">ENLÁZATE</span>
+        <span className="powered-by">Tu negocio, más conectado.</span>
+        <span className="footer-author">By Francisco Leocadio</span>
       </footer>
     </div>
   );
