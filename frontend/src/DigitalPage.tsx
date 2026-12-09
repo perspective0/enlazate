@@ -223,6 +223,34 @@ async function copyValue(value: string) {
   }
 }
 
+function trackEvent(
+  api: string,
+  slug: string,
+  event: "view" | "click",
+  payload: Record<string, string> = {},
+) {
+  const url = `${api}/api/digital-pages/${encodeURIComponent(slug)}/${event}`;
+  const body = JSON.stringify(payload);
+  try {
+    if (
+      typeof navigator.sendBeacon === "function" &&
+      navigator.sendBeacon(
+        url,
+        new Blob([body], { type: "application/json" }),
+      )
+    )
+      return;
+  } catch {
+    /* sendBeacon puede fallar; se intenta con fetch */
+  }
+  void fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export default function DigitalPage({
   api,
   slug,
@@ -266,6 +294,50 @@ export default function DigitalPage({
       cancelled = true;
     };
   }, [api, slug]);
+
+  useEffect(() => {
+    if (!page) return;
+    const key = `enlazate:view:${slug}`;
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      /* sessionStorage puede estar bloqueado */
+    }
+    trackEvent(api, slug, "view", { referrer: document.referrer || "" });
+  }, [api, slug, page]);
+
+  useEffect(() => {
+    if (!page) return;
+    const onClick = (event: MouseEvent) => {
+      const element = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        "a[href], button",
+      );
+      if (!element || !element.closest(".digital-page")) return;
+      if (element.hasAttribute("data-no-track")) return;
+      const href = element.getAttribute("href") || "";
+      const label = (element.getAttribute("aria-label") || element.textContent || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120);
+      if (!label) return;
+      let type = "cta";
+      if (element.classList.contains("lt-link")) type = "link";
+      else if (element.classList.contains("lt-social")) type = "social";
+      else if (element.classList.contains("dp-share-btn")) type = "share";
+      else if (element.classList.contains("dp-icon-btn")) type = "copy";
+      else if (element.matches(".dp-tab, .dp-pager button")) type = "section";
+      else if (href.startsWith("tel:")) type = "call";
+      else if (href.startsWith("mailto:")) type = "email";
+      trackEvent(api, slug, "click", {
+        label,
+        url: /^https?:\/\//i.test(href) ? href : "",
+        type,
+      });
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [api, slug, page]);
 
   const flashCopy = (value: string, key: string) => {
     void copyValue(value).then(() => {

@@ -2,10 +2,14 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH) ?: '/'; $method=$_SERVER['REQUEST_METHOD']; if($path==='/api/auth/login'&&$method==='POST')rate_limit('login:'.($_SERVER['REMOTE_ADDR']??'unknown'),5,900);
+require dirname(__DIR__).'/src/table_ordering.php';
+table_routes($path,$method);
+require dirname(__DIR__).'/src/team.php';
+team_routes($path,$method);
 if ($path==='/api/health' && $method==='GET') json_response(['ok'=>true,'service'=>'enlazate-api']);
 if (preg_match('#^/r/([A-Z0-9]{12})$#',$path,$m) && $method==='GET') { try { $q=db()->prepare("SELECT q.id,q.status,q.expires_at,d.destination_url FROM qr_codes q JOIN qr_destinations d ON d.qr_code_id=q.id AND d.is_current=1 WHERE q.public_id=? LIMIT 1");$q->execute([$m[1]]);$qr=$q->fetch(); if(!$qr || $qr['status']!=='active' || ($qr['expires_at'] && strtotime($qr['expires_at'])<time())){http_response_code(410);header('Content-Type:text/html; charset=utf-8');echo '<h1>Este código QR no está disponible</h1>';exit;} $ip=$_SERVER['REMOTE_ADDR'] ?? ''; $scan=db()->prepare('INSERT INTO qr_scans (qr_code_id,device_type,browser,ip_hash) VALUES (?,?,?,?)');$scan->execute([$qr['id'],user_device(),substr($_SERVER['HTTP_USER_AGENT'] ?? '',0,100),$ip?hash('sha256',$ip.'|'.(getenv('APP_URL') ?: 'enlazate')):null]);header('Cache-Control:no-store');header('Location: '.$qr['destination_url'],true,302);exit;}catch(Throwable $e){http_response_code(503);header('Content-Type:text/html; charset=utf-8');echo '<h1>Servicio temporalmente no disponible</h1>';exit;} }
-if ($path==='/api/auth/me' && $method==='GET') {if(empty($_SESSION['admin_id']))json_response(['authenticated'=>false]);json_response(['authenticated'=>true,'admin'=>['id'=>$_SESSION['admin_id'],'name'=>$_SESSION['admin_name'],'email'=>$_SESSION['admin_email']],'csrf'=>$_SESSION['csrf']??=bin2hex(random_bytes(24))]);}
-if ($path==='/api/auth/login' && $method==='POST') {$d=body();$email=filter_var($d['email']??'',FILTER_VALIDATE_EMAIL);$password=(string)($d['password']??'');if(!$email||$password==='')json_response(['message'=>'Correo y contraseña son obligatorios'],422);try{$q=db()->prepare('SELECT * FROM admins WHERE email=? AND is_active=1 LIMIT 1');$q->execute([$email]);$admin=$q->fetch();}catch(Throwable $e){json_response(['message'=>'Base de datos no disponible'],503);}if(!$admin||!password_verify($password,$admin['password_hash']))json_response(['message'=>'Credenciales inválidas'],401);session_regenerate_id(true);$_SESSION['admin_id']=(int)$admin['id'];$_SESSION['admin_name']=$admin['name'];$_SESSION['admin_email']=$admin['email'];$_SESSION['csrf']=bin2hex(random_bytes(24));db()->prepare('UPDATE admins SET last_login_at=NOW() WHERE id=?')->execute([$admin['id']]);json_response(['authenticated'=>true,'admin'=>['id'=>$admin['id'],'name'=>$admin['name'],'email'=>$admin['email']],'csrf'=>$_SESSION['csrf']]);}
+if ($path==='/api/auth/me' && $method==='GET') { $role=admin_role(); if(empty($_SESSION['admin_id'])||$role==='')json_response(['authenticated'=>false]); json_response(['authenticated'=>true,'admin'=>['id'=>$_SESSION['admin_id'],'name'=>$_SESSION['admin_name'],'email'=>$_SESSION['admin_email'],'role'=>$role],'csrf'=>$_SESSION['csrf']??=bin2hex(random_bytes(24))]);}
+if ($path==='/api/auth/login' && $method==='POST') {$d=body();$email=filter_var($d['email']??'',FILTER_VALIDATE_EMAIL);$password=(string)($d['password']??'');if(!$email||$password==='')json_response(['message'=>'Correo y contraseña son obligatorios'],422);try{$q=db()->prepare('SELECT * FROM admins WHERE email=? AND is_active=1 LIMIT 1');$q->execute([$email]);$admin=$q->fetch();}catch(Throwable $e){json_response(['message'=>'Base de datos no disponible'],503);}if(!$admin||!password_verify($password,$admin['password_hash']))json_response(['message'=>'Credenciales inválidas'],401);session_regenerate_id(true);$_SESSION['admin_id']=(int)$admin['id'];$_SESSION['admin_name']=$admin['name'];$_SESSION['admin_email']=$admin['email'];$_SESSION['admin_role']=$admin['role']??'owner';$_SESSION['csrf']=bin2hex(random_bytes(24));db()->prepare('UPDATE admins SET last_login_at=NOW() WHERE id=?')->execute([$admin['id']]);json_response(['authenticated'=>true,'admin'=>['id'=>$admin['id'],'name'=>$admin['name'],'email'=>$admin['email'],'role'=>$admin['role']??'owner'],'csrf'=>$_SESSION['csrf']]);}
 if ($path==='/api/auth/logout' && $method==='POST'){session_destroy();json_response(['ok'=>true]);}
 if (str_starts_with($path,'/api/admin')) { $admin=require_admin(); if(in_array($method,['POST','PUT','PATCH','DELETE'],true)&&($_SERVER['HTTP_X_CSRF_TOKEN']??'')!==$admin['csrf'])json_response(['message'=>'Token CSRF inválido'],419); try {
  if($path==='/api/admin/dashboard'&&$method==='GET'){$stats=db()->query("SELECT (SELECT COUNT(*) FROM qr_codes WHERE status='active') active_qr,(SELECT COUNT(*) FROM qr_scans) scans,(SELECT COUNT(*) FROM customers WHERE deleted_at IS NULL) customers,(SELECT COUNT(*) FROM products WHERE is_active=1) products")->fetch();json_response(['stats'=>$stats]);}
@@ -29,6 +33,26 @@ if ($path==='/api/orders' && $method==='POST') { $d=body(); $items=is_array($d['
 function public_digital_page(string $slug): never { try{$q=db()->prepare('SELECT p.*,c.business_name FROM digital_pages p LEFT JOIN customers c ON c.id=p.customer_id WHERE p.slug=? AND p.is_public=1');$q->execute([$slug]);$page=$q->fetch();if(!$page)json_response(['message'=>'Página no encontrada'],404);$page['content']=$page['content']?json_decode($page['content'],true):[];$cats=db()->prepare('SELECT * FROM digital_page_categories WHERE page_id=? AND is_active=1 ORDER BY sort_order,id');$cats->execute([$page['id']]);$page['categories']=$cats->fetchAll();foreach($page['categories'] as &$cat){$it=db()->prepare('SELECT * FROM digital_page_items WHERE category_id=? AND is_available=1 ORDER BY sort_order,id');$it->execute([$cat['id']]);$cat['items']=$it->fetchAll();}json_response(['page'=>$page]);}catch(Throwable $e){json_response(['message'=>'Página no disponible'],503);}}
 if (preg_match('#^/p/([a-z0-9-]+)$#',$path,$m) && $method==='GET') public_digital_page($m[1]);
 if (preg_match('#^/api/digital-pages/([a-z0-9-]+)$#',$path,$m) && $method==='GET') public_digital_page($m[1]);
+if (preg_match('#^/api/digital-pages/([a-z0-9-]+)/(view|click)$#',$path,$m) && $method==='POST') {
+ try {
+  $pageQuery=db()->prepare('SELECT id FROM digital_pages WHERE slug=? AND is_public=1');$pageQuery->execute([$m[1]]);$pageId=(int)$pageQuery->fetchColumn();
+  if(!$pageId)json_response(['message'=>'Página no encontrada'],404);
+  $ip=(string)($_SERVER['REMOTE_ADDR']??'');$ipHash=$ip!==''?hash('sha256',$ip.'|'.(getenv('APP_URL')?:'enlazate')):null;
+  $d=body();
+  if($m[2]==='view'){
+   rate_limit('page-view:'.$ip,60,60);
+   $referrer=trim((string)($d['referrer']??''));if($referrer!==''&&!filter_var($referrer,FILTER_VALIDATE_URL))$referrer='';
+   db()->prepare('INSERT INTO digital_page_views (page_id,device_type,referrer,ip_hash) VALUES (?,?,?,?)')->execute([$pageId,user_device(),$referrer!==''?mb_substr($referrer,0,255):null,$ipHash]);
+   json_response(['ok'=>true],201);
+  }
+  rate_limit('page-click:'.$ip,120,60);
+  $label=trim((string)($d['label']??''));if($label==='')json_response(['message'=>'El clic necesita una etiqueta'],422);
+  $url=trim((string)($d['url']??''));if($url!==''&&(!filter_var($url,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($url,PHP_URL_SCHEME)),['http','https'],true)))$url='';
+  $type=(string)($d['type']??'link');if(!in_array($type,['link','cta','copy','section','share','social','call','email'],true))$type='link';
+  db()->prepare('INSERT INTO digital_page_clicks (page_id,target_type,target_label,target_url,device_type,ip_hash) VALUES (?,?,?,?,?,?)')->execute([$pageId,$type,mb_substr($label,0,190),$url!==''?mb_substr($url,0,500):null,user_device(),$ipHash]);
+  json_response(['ok'=>true],201);
+ } catch (Throwable $e) { json_response(['message'=>'No se pudo registrar la actividad'],503); }
+}
 if ($path==='/api/digital-pages' && $method==='GET') { try{$s=db()->query("SELECT id,slug,page_type,title,subtitle,logo_url,cover_url,content FROM digital_pages WHERE is_public=1 ORDER BY created_at DESC");$items=$s->fetchAll();foreach($items as &$i)$i['content']=$i['content']?json_decode($i['content'],true):[];json_response(['items'=>$items]);}catch(Throwable $e){json_response(['message'=>'Páginas no disponibles'],503);}}
 if (str_starts_with($path,'/api/admin/digital-pages')) {
  $admin=require_admin();
@@ -54,6 +78,17 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
    $s->execute([isset($d['customer_id'])?(int)$d['customer_id']:null,isset($d['qr_code_id'])?(int)$d['qr_code_id']:null,$slug,$type,$title,trim((string)($d['subtitle']??'')),trim((string)($d['logo_url']??''))?:null,trim((string)($d['cover_url']??''))?:null,json_encode($content,JSON_UNESCAPED_UNICODE),$public]);
    $id=(int)db()->lastInsertId();audit($admin['id'],'created','digital_page',$id,['slug'=>$slug,'is_public'=>$public]);
    json_response(['id'=>$id,'slug'=>$slug,'url'=>'/p/'.$slug],201);
+  }
+  if(preg_match('#^/api/admin/digital-pages/(\d+)/analytics$#',$path,$m)&&$method==='GET'){
+   $pageId=(int)$m[1];$days=max(7,min(365,(int)($_GET['days']??30)));$from=date('Y-m-d 00:00:00',strtotime('-'.($days-1).' days'));$pdo=db();
+   $exists=$pdo->prepare('SELECT id FROM digital_pages WHERE id=?');$exists->execute([$pageId]);if(!$exists->fetchColumn())json_response(['message'=>'Página digital no encontrada'],404);
+   $v=$pdo->prepare('SELECT COUNT(*) total,COUNT(DISTINCT ip_hash) unique_estimate FROM digital_page_views WHERE page_id=? AND viewed_at>=?');$v->execute([$pageId,$from]);$views=$v->fetch();
+   $c=$pdo->prepare('SELECT COUNT(*) total,COUNT(DISTINCT ip_hash) unique_estimate FROM digital_page_clicks WHERE page_id=? AND clicked_at>=?');$c->execute([$pageId,$from]);$clicks=$c->fetch();
+   $byDay=$pdo->prepare("SELECT day,SUM(views) views,SUM(clicks) clicks FROM (SELECT DATE(viewed_at) day,COUNT(*) views,0 clicks FROM digital_page_views WHERE page_id=? AND viewed_at>=? GROUP BY DATE(viewed_at) UNION ALL SELECT DATE(clicked_at) day,0 views,COUNT(*) clicks FROM digital_page_clicks WHERE page_id=? AND clicked_at>=? GROUP BY DATE(clicked_at)) combined GROUP BY day ORDER BY day");$byDay->execute([$pageId,$from,$pageId,$from]);
+   $top=$pdo->prepare('SELECT target_label label,target_type type,COUNT(*) total FROM digital_page_clicks WHERE page_id=? AND clicked_at>=? GROUP BY target_label,target_type ORDER BY total DESC LIMIT 8');$top->execute([$pageId,$from]);
+   $last=$pdo->prepare('SELECT MAX(viewed_at) FROM digital_page_views WHERE page_id=?');$last->execute([$pageId]);
+   $viewTotal=(int)$views['total'];$clickTotal=(int)$clicks['total'];
+   json_response(['days'=>$days,'views'=>['total'=>$viewTotal,'unique'=>(int)$views['unique_estimate']],'clicks'=>['total'=>$clickTotal,'unique'=>(int)$clicks['unique_estimate']],'ctr'=>$viewTotal>0?round($clickTotal/$viewTotal*100,1):0,'by_day'=>$byDay->fetchAll(),'top_targets'=>$top->fetchAll(),'last_view'=>$last->fetchColumn()?:null]);
   }
   if(preg_match('#^/api/admin/digital-pages/(\d+)$#',$path,$m)){
    $pageId=(int)$m[1];$pdo=db();$pageQuery=$pdo->prepare('SELECT * FROM digital_pages WHERE id=?');$pageQuery->execute([$pageId]);$page=$pageQuery->fetch();

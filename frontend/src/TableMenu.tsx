@@ -1,0 +1,1233 @@
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Bell,
+  CheckCircle2,
+  ClipboardCheck,
+  LogOut,
+  MapPin,
+  Minus,
+  Plus,
+  DoorOpen,
+  Receipt,
+  ShieldCheck,
+  ShoppingBag,
+  Trash2,
+  Users,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
+import "./tablemenu.css";
+
+type Item = {
+  id: number;
+  name: string;
+  description: string | null;
+  price_dop: number | string | null;
+  image_url: string | null;
+};
+type Category = { id: number; name: string; items: Item[] };
+type Participant = {
+  public_id: string;
+  display_name: string;
+  joined_at: string;
+  expires_at?: string;
+};
+type Data = {
+  page: {
+    slug: string;
+    title: string;
+    subtitle: string | null;
+    logo_url: string | null;
+    cover_url: string | null;
+    categories: Category[];
+  };
+  table: { public_id: string; label: string; zone: string | null; link: string };
+  session: {
+    public_id: string;
+    started_at: string;
+    participants: Participant[];
+  } | null;
+  me: Participant | null;
+};
+type JoinResult = {
+  token: string;
+  recovery_code: string;
+  joined: boolean;
+  participant: Participant;
+  session: NonNullable<Data["session"]>;
+};
+type CartMode = "individual" | "shared";
+type CartLine = {
+  id: number;
+  item_id: number | null;
+  name: string;
+  unit_price_dop: number;
+  quantity: number;
+  notes: string | null;
+  line_total_dop: number;
+  available: boolean;
+  added_by: string | null;
+};
+type Cart = {
+  id: number | null;
+  mode: CartMode;
+  status: string;
+  items: CartLine[];
+  count: number;
+  subtotal_dop: number;
+};
+type Carts = Record<CartMode, Cart>;
+type TableRequest = {
+  id: number;
+  type: "assistance" | "bill" | "close";
+  scope: "individual" | "shared";
+  note: string | null;
+  status: "open" | "attended" | "cancelled";
+  participant_name: string | null;
+  created_at: string;
+  attended_at: string | null;
+};
+
+type BillSummary = {
+  individual: {
+    participant_name: string;
+    orders: number;
+    items: number;
+    total_dop: number;
+  };
+  table: {
+    orders: number;
+    items: number;
+    total_dop: number;
+    shared_total_dop: number;
+    participants: {
+      name: string;
+      orders: number;
+      items: number;
+      total_dop: number;
+    }[];
+  };
+  note: string;
+};
+
+type Order = {
+  order_number: string;
+  status: string;
+  mode: CartMode;
+  subtotal_dop: number;
+  total_dop: number;
+  notes: string | null;
+  created_at: string;
+  cancel_reason?: string | null;
+  items?: { name: string; quantity: number; line_total_dop: number }[];
+  history?: { status: string; created_at: string }[];
+};
+
+const orderStatusLabel: Record<string, string> = {
+  pending: "Pendiente",
+  accepted: "Aceptado",
+  preparing: "En preparación",
+  ready: "Listo",
+  delivered: "Entregado",
+  cancelled: "Cancelado",
+};
+
+const orderSteps = ["pending", "accepted", "preparing", "ready", "delivered"];
+
+function orderTime(value: string) {
+  const date = new Date(value.replace(" ", "T"));
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString("es-DO", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function money(value: number | string | null) {
+  if (value === null || value === "") return "";
+  return `RD$ ${Number(value).toLocaleString("es-DO", {
+    minimumFractionDigits: 2,
+  })}`;
+}
+
+function readToken(key: string) {
+  try {
+    return window.localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeToken(key: string, token: string) {
+  try {
+    if (token) window.localStorage.setItem(key, token);
+    else window.localStorage.removeItem(key);
+  } catch {
+    /* el navegador puede bloquear el almacenamiento */
+  }
+}
+
+class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function call<T>(
+  url: string,
+  init: RequestInit = {},
+  token = "",
+): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { "X-Table-Token": token } : {}),
+      ...(init.headers || {}),
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok)
+    throw new ApiError(
+      data.message || "No se pudo completar la operación",
+      response.status,
+    );
+  return data as T;
+}
+
+export default function TableMenu({
+  api,
+  slug,
+  code,
+}: {
+  api: string;
+  slug: string;
+  code: string;
+}) {
+  const storageKey = `enlazate:mesa:${slug}:${code}`;
+  const base = `${api}/api/table/${encodeURIComponent(slug)}/${encodeURIComponent(code)}`;
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [recovery, setRecovery] = useState("");
+  const [showRecoveryForm, setShowRecoveryForm] = useState(false);
+  const [carts, setCarts] = useState<Carts | null>(null);
+  const [cartMode, setCartMode] = useState<CartMode>("individual");
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartNote, setCartNote] = useState("");
+  const [cartError, setCartError] = useState("");
+  const [cartBusy, setCartBusy] = useState(false);
+  const [addingId, setAddingId] = useState<number | null>(null);
+  const [sentOrder, setSentOrder] = useState<Order | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [requests, setRequests] = useState<TableRequest[]>([]);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestType, setRequestType] = useState<"assistance" | "bill">("assistance");
+  const [requestScope, setRequestScope] = useState<"individual" | "shared">("individual");
+  const [requestNote, setRequestNote] = useState("");
+  const [bill, setBill] = useState<BillSummary | null>(null);
+  const [billLoading, setBillLoading] = useState(false);
+  const [billError, setBillError] = useState("");
+  const [requestError, setRequestError] = useState("");
+  const [requestBusy, setRequestBusy] = useState(false);
+
+  const load = useCallback(
+    async (quiet = false) => {
+      try {
+        const payload = await call<Data>(base, {}, readToken(storageKey));
+        setData(payload);
+        setError("");
+        return payload;
+      } catch (reason) {
+        if (!quiet)
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : "No se pudo abrir esta mesa",
+          );
+        throw reason;
+      }
+    },
+    [base],
+  );
+
+  const loadOrders = useCallback(async () => {
+    try {
+      const payload = await call<{ orders: Order[] }>(
+        `${base}/orders`,
+        {},
+        readToken(storageKey),
+      );
+      setOrders(payload.orders || []);
+    } catch {
+      /* el seguimiento se reintenta en el próximo ciclo */
+    }
+  }, [base, storageKey]);
+
+  const loadRequests = useCallback(async () => {
+    try {
+      const payload = await call<{ requests: TableRequest[] }>(
+        `${base}/requests`,
+        {},
+        readToken(storageKey),
+      );
+      setRequests(payload.requests || []);
+    } catch {
+      /* el seguimiento se reintenta en el próximo ciclo */
+    }
+  }, [base, storageKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    call<Data>(base, {}, readToken(storageKey))
+      .then((payload) => {
+        if (cancelled) return;
+        setData(payload);
+        if (readToken(storageKey) && !payload.me) {
+          writeToken(storageKey, "");
+          setNotice("Tu participación caducó. Entra otra vez con tu nombre.");
+        }
+        document.title = `${payload.table.label} · ${payload.page.title}`;
+      })
+      .catch((reason) => {
+        if (!cancelled)
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : "No se pudo abrir esta mesa",
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [base, storageKey]);
+
+  // Mantiene la sesión y el seguimiento al día mientras la mesa está abierta.
+  useEffect(() => {
+    if (!data?.me) return;
+    const timer = window.setInterval(() => {
+      load(true).catch((reason) => {
+        // Solo una respuesta 401 significa caducidad. Un fallo de red se reintenta.
+        if (!(reason instanceof ApiError) || reason.status !== 401) return;
+        writeToken(storageKey, "");
+        setData((current) => (current ? { ...current, me: null } : current));
+        setNotice("Tu participación caducó por inactividad. Entra otra vez.");
+      });
+      loadOrders();
+      loadRequests();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [data?.me, load, loadOrders, loadRequests, storageKey]);
+
+  const meId = data?.me?.public_id || "";
+
+  const loadCarts = useCallback(async () => {
+    try {
+      const payload = await call<Carts>(
+        `${base}/cart`,
+        {},
+        readToken(storageKey),
+      );
+      setCarts(payload);
+      return payload;
+    } catch {
+      setCarts(null);
+      return null;
+    }
+  }, [base, storageKey]);
+
+  useEffect(() => {
+    if (!meId) {
+      setCarts(null);
+      setCartOpen(false);
+      setOrders([]);
+      setRequests([]);
+      return;
+    }
+    loadCarts();
+    loadOrders();
+    loadRequests();
+  }, [meId, loadCarts, loadOrders, loadRequests]);
+
+  const enter = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name") || "");
+    setBusy(true);
+    setError("");
+    try {
+      const result = await call<JoinResult>(`${base}/session`, {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      });
+      writeToken(storageKey, result.token);
+      setRecovery(result.recovery_code);
+      setNotice(
+        result.joined
+          ? `Te uniste a la mesa abierta como ${result.participant.display_name}.`
+          : `Abriste la mesa como ${result.participant.display_name}.`,
+      );
+      await load(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No pudiste entrar");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recover = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await call<JoinResult>(`${base}/recover`, {
+        method: "POST",
+        body: JSON.stringify({
+          name: String(form.get("name") || ""),
+          code: String(form.get("code") || ""),
+        }),
+      });
+      writeToken(storageKey, result.token);
+      setShowRecoveryForm(false);
+      setNotice(`Recuperaste tu participación como ${result.participant.display_name}.`);
+      await load(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No pudimos verificarte");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const leaveDevice = () => {
+    if (!window.confirm("¿Quitar este dispositivo de la mesa? Podrás volver con tu código de recuperación.")) return;
+    writeToken(storageKey, "");
+    setRecovery("");
+    setData((current) => (current ? { ...current, me: null } : current));
+    setNotice("Dispositivo desconectado. Usa tu código de recuperación para volver.");
+  };
+
+  const addItem = async (itemId: number) => {
+    setAddingId(itemId);
+    setCartError("");
+    try {
+      const result = await call<{ cart: Cart }>(
+        `${base}/cart/items`,
+        {
+          method: "POST",
+          body: JSON.stringify({ item_id: itemId, quantity: 1, mode: cartMode }),
+        },
+        readToken(storageKey),
+      );
+      setCarts((current) =>
+        current ? { ...current, [cartMode]: result.cart } : current,
+      );
+      setNotice(
+        cartMode === "shared"
+          ? "Agregado al carrito compartido de la mesa."
+          : "Agregado a tu carrito.",
+      );
+    } catch (reason) {
+      setCartError(
+        reason instanceof Error ? reason.message : "No se pudo agregar el producto",
+      );
+      setCartOpen(true);
+    } finally {
+      setAddingId(null);
+    }
+  };
+
+  const changeQuantity = async (line: CartLine, next: number) => {
+    if (next < 1 || next > 20) return;
+    setCartBusy(true);
+    setCartError("");
+    try {
+      const result = await call<{ cart: Cart }>(
+        `${base}/cart/items/${line.id}`,
+        { method: "PATCH", body: JSON.stringify({ quantity: next }) },
+        readToken(storageKey),
+      );
+      setCarts((current) =>
+        current ? { ...current, [cartMode]: result.cart } : current,
+      );
+    } catch (reason) {
+      setCartError(
+        reason instanceof Error ? reason.message : "No se pudo cambiar la cantidad",
+      );
+    } finally {
+      setCartBusy(false);
+    }
+  };
+
+  const removeLine = async (line: CartLine) => {
+    setCartBusy(true);
+    setCartError("");
+    try {
+      const result = await call<{ cart: Cart }>(
+        `${base}/cart/items/${line.id}`,
+        { method: "DELETE" },
+        readToken(storageKey),
+      );
+      setCarts((current) =>
+        current ? { ...current, [cartMode]: result.cart } : current,
+      );
+    } catch (reason) {
+      setCartError(
+        reason instanceof Error ? reason.message : "No se pudo quitar el producto",
+      );
+    } finally {
+      setCartBusy(false);
+    }
+  };
+
+  const submitCart = async () => {
+    const cart = carts?.[cartMode];
+    if (!cart || cart.items.length === 0) return;
+    if (
+      !window.confirm(
+        `¿Enviar el pedido por ${money(cart.subtotal_dop)}? Después no se puede cambiar.`,
+      )
+    )
+      return;
+    setCartBusy(true);
+    setCartError("");
+    try {
+      const result = await call<{ order: Order; duplicate: boolean }>(
+        `${base}/cart/submit`,
+        {
+          method: "POST",
+          body: JSON.stringify({ mode: cartMode, notes: cartNote }),
+        },
+        readToken(storageKey),
+      );
+      setSentOrder(result.order);
+      setCartOpen(false);
+      setCartNote("");
+      setNotice(
+        `Pedido #${result.order.order_number} ${
+          result.duplicate ? "ya estaba enviado" : "enviado"
+        }. El personal lo confirmará.`,
+      );
+      await loadCarts();
+      await loadOrders();
+    } catch (reason) {
+      setCartError(
+        reason instanceof Error ? reason.message : "No se pudo enviar el pedido",
+      );
+      await loadCarts();
+    } finally {
+      setCartBusy(false);
+    }
+  };
+
+  const loadBill = useCallback(async () => {
+    setBillLoading(true);
+    setBillError("");
+    try {
+      setBill(await call<BillSummary>(`${base}/bill`, {}, readToken(storageKey)));
+    } catch (reason) {
+      setBillError(
+        reason instanceof Error
+          ? reason.message
+          : "No se pudo calcular el consumo",
+      );
+    } finally {
+      setBillLoading(false);
+    }
+  }, [base, storageKey]);
+
+  const openRequest = (type: "assistance" | "bill") => {
+    setRequestType(type);
+    setRequestScope(type === "bill" ? "shared" : "individual");
+    setRequestNote("");
+    setRequestError("");
+    setRequestOpen(true);
+    if (type === "bill") void loadBill();
+  };
+
+  const sendRequest = async (
+    type = requestType,
+    scope = requestScope,
+    note = requestNote,
+  ) => {
+    setRequestBusy(true);
+    setRequestError("");
+    try {
+      const result = await call<{ request: TableRequest; duplicate: boolean }>(
+        `${base}/requests`,
+        { method: "POST", body: JSON.stringify({ type, scope, note }) },
+        readToken(storageKey),
+      );
+      setRequestOpen(false);
+      setRequestNote("");
+      setNotice(
+        result.duplicate
+          ? "Ya hay una solicitud abierta para el personal."
+          : type === "close"
+            ? "Cierre solicitado. El personal debe confirmarlo."
+            : type === "bill"
+              ? "Pedido de cuenta enviado. El personal viene a la mesa."
+              : "Aviso enviado. El personal viene a la mesa.",
+      );
+      await loadRequests();
+    } catch (reason) {
+      setRequestError(
+        reason instanceof Error
+          ? reason.message
+          : "No se pudo enviar la solicitud",
+      );
+    } finally {
+      setRequestBusy(false);
+    }
+  };
+
+  if (error && !data)
+    return (
+      <div className="tm-page tm-state">
+        <div className="tm-state-card">
+          <UtensilsCrossed size={26} />
+          <h1>Mesa no disponible</h1>
+          <p>{error}</p>
+          <p className="tm-hint">
+            Pide ayuda al personal del restaurante para volver a entrar.
+          </p>
+        </div>
+      </div>
+    );
+
+  if (!data)
+    return (
+      <div className="tm-page tm-state">
+        <div className="tm-state-card">
+          <p className="tm-eyebrow">ENLÁZATE</p>
+          <p>Cargando el menú…</p>
+        </div>
+      </div>
+    );
+
+  const { page, table, session, me } = data;
+  const participants = session?.participants || [];
+  const activeCart = carts?.[cartMode];
+  const savedCount = activeCart?.count || 0;
+
+  return (
+    <div className="tm-page">
+      <header className="tm-hero">
+        {page.cover_url && (
+          <img className="tm-cover" src={page.cover_url} alt="" aria-hidden="true" />
+        )}
+        <div className="tm-hero-body">
+          <div className="tm-brand-row">
+            {page.logo_url ? (
+              <img className="tm-logo" src={page.logo_url} alt={page.title} />
+            ) : (
+              <span className="tm-logo tm-logo-fallback">
+                {page.title.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <span className="tm-table-badge">
+              <span>{table.label}</span>
+              {table.zone && (
+                <small>
+                  <MapPin size={11} /> {table.zone}
+                </small>
+              )}
+            </span>
+          </div>
+          <h1>{page.title}</h1>
+          {page.subtitle && <p className="tm-subtitle">{page.subtitle}</p>}
+          {me && (
+            <div className="tm-me-bar">
+              <span className="tm-me-name">
+                <ShieldCheck size={13} /> {me.display_name}
+              </span>
+              <button type="button" className="tm-me-leave" onClick={leaveDevice}>
+                <LogOut size={12} /> Quitar dispositivo
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {!me && (
+        <section className="tm-gate">
+          {notice && <p className="tm-gate-notice">{notice}</p>}
+          {error && <p className="tm-gate-error">{error}</p>}
+          {!showRecoveryForm ? (
+            <form className="tm-gate-card" onSubmit={enter}>
+              <p className="tm-eyebrow">SERVICIO EN MESA</p>
+              <h2>
+                {session
+                  ? "Únete a la mesa"
+                  : "Abre esta mesa para pedir"}
+              </h2>
+              <p className="tm-gate-text">
+                {session
+                  ? `La mesa está abierta con ${participants.length} ${
+                      participants.length === 1 ? "persona" : "personas"
+                    }. Escribe tu nombre para entrar.`
+                  : "Escribe tu nombre. No necesitas cuenta, correo ni contraseña."}
+              </p>
+              {participants.length > 0 && (
+                <p className="tm-people">
+                  <Users size={13} />{" "}
+                  {participants.map((person) => person.display_name).join(", ")}
+                </p>
+              )}
+              <label className="tm-field">
+                Tu nombre
+                <input
+                  name="name"
+                  required
+                  maxLength={40}
+                  autoComplete="given-name"
+                  placeholder="Ej. Ana"
+                />
+              </label>
+              <button className="tm-primary" disabled={busy}>
+                {busy ? "Entrando…" : "Entrar a mi mesa"} <ArrowRight size={16} />
+              </button>
+              <button
+                type="button"
+                className="tm-link-button"
+                onClick={() => {
+                  setShowRecoveryForm(true);
+                  setError("");
+                }}
+              >
+                ¿Ya estabas en la mesa? Recupera tu participación
+              </button>
+            </form>
+          ) : (
+            <form className="tm-gate-card" onSubmit={recover}>
+              <p className="tm-eyebrow">RECUPERAR PARTICIPACIÓN</p>
+              <h2>Entrar desde otro dispositivo</h2>
+              <p className="tm-gate-text">
+                Usa el nombre y el código de 6 dígitos que viste al entrar.
+              </p>
+              <label className="tm-field">
+                Tu nombre
+                <input name="name" required maxLength={40} placeholder="Ej. Ana" />
+              </label>
+              <label className="tm-field">
+                Código de recuperación
+                <input
+                  name="code"
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  placeholder="000000"
+                />
+              </label>
+              <button className="tm-primary" disabled={busy}>
+                {busy ? "Verificando…" : "Recuperar mi participación"}
+              </button>
+              <button
+                type="button"
+                className="tm-link-button"
+                onClick={() => {
+                  setShowRecoveryForm(false);
+                  setError("");
+                }}
+              >
+                Volver
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+
+      {me && (
+        <main className="tm-main">
+          {notice && <p className="tm-gate-notice">{notice}</p>}
+          {recovery && (
+            <div className="tm-recovery" role="status">
+              <ClipboardCheck size={18} />
+              <div>
+                <strong>Guarda tu código: {recovery}</strong>
+                <p>
+                  Te sirve para volver a tu participación desde otro teléfono.
+                  No lo compartas.
+                </p>
+              </div>
+              <button type="button" onClick={() => setRecovery("")}>
+                Entendido
+              </button>
+            </div>
+          )}
+          {sentOrder && (
+            <div className="tm-order-sent" role="status">
+              <CheckCircle2 size={20} />
+              <div>
+                <strong>Pedido #{sentOrder.order_number} enviado</strong>
+                <p>
+                  {sentOrder.items.length}{" "}
+                  {sentOrder.items.length === 1 ? "producto" : "productos"} ·{" "}
+                  {money(sentOrder.total_dop)} · Queda pendiente hasta que el
+                  personal lo acepte.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSentOrder(null)}
+                aria-label="Cerrar confirmación"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+          {orders.length > 0 && (
+            <section className="tm-orders">
+              <h2>Tus pedidos</h2>
+              {orders.map((order) => {
+                const stepIndex = orderSteps.indexOf(order.status);
+                return (
+                  <article
+                    className={`tm-order-card ${order.status}`}
+                    key={order.order_number}
+                  >
+                    <div className="tm-order-top">
+                      <strong>#{order.order_number}</strong>
+                      <span className={`tm-order-status ${order.status}`}>
+                        {orderStatusLabel[order.status] || order.status}
+                      </span>
+                    </div>
+                    <p className="tm-order-meta">
+                      {order.mode === "shared"
+                        ? "Compartido de la mesa"
+                        : "Mi pedido"}{" "}
+                      · {orderTime(order.created_at)} ·{" "}
+                      {money(order.total_dop)}
+                    </p>
+                    <p className="tm-order-items">
+                      {(order.items || [])
+                        .map((item) => `${item.quantity} × ${item.name}`)
+                        .join(" · ")}
+                    </p>
+                    {order.status === "cancelled" ? (
+                      <p className="tm-order-cancel">
+                        Cancelado
+                        {order.cancel_reason
+                          ? `: ${order.cancel_reason}`
+                          : "."}
+                      </p>
+                    ) : (
+                      <ol className="tm-order-steps">
+                        {orderSteps.map((step, index) => (
+                          <li
+                            key={step}
+                            className={
+                              index < stepIndex
+                                ? "done"
+                                : index === stepIndex
+                                  ? "current"
+                                  : ""
+                            }
+                          >
+                            <i />
+                            <span>{orderStatusLabel[step]}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </article>
+                );
+              })}
+            </section>
+          )}
+          <section className="tm-service">
+            <button type="button" onClick={() => openRequest("assistance")}>
+              <Bell size={16} /> Llamar al personal
+            </button>
+            <button type="button" onClick={() => openRequest("bill")}>
+              <Receipt size={16} /> Pedir la cuenta
+            </button>
+          </section>
+          {requests.filter((request) => request.status === "open").length >
+            0 && (
+            <div className="tm-request-list">
+              {requests
+                .filter((request) => request.status === "open")
+                .map((request) => (
+                  <p className="tm-request-open" key={request.id}>
+                    <span>
+                      {request.type === "bill"
+                        ? "Cuenta pedida"
+                        : request.type === "close"
+                          ? "Cierre pedido"
+                          : "Asistencia pedida"}
+                    </span>
+                    <small>
+                      {request.scope === "shared"
+                        ? "Toda la mesa"
+                        : "Solo para ti"}{" "}
+                      · {orderTime(request.created_at)}
+                    </small>
+                  </p>
+                ))}
+            </div>
+          )}
+          {requestOpen && (
+            <div className="tm-request-card">
+              <header>
+                <strong>
+                  {requestType === "bill"
+                    ? "Pedir la cuenta"
+                    : "Llamar al personal"}
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => setRequestOpen(false)}
+                  aria-label="Cerrar solicitud"
+                >
+                  <X size={16} />
+                </button>
+              </header>
+              {requestType === "bill" && (
+                <div className="tm-bill">
+                  {billLoading ? (
+                    <p className="tm-bill-state">Calculando el consumo…</p>
+                  ) : billError ? (
+                    <p className="tm-bill-state">{billError}</p>
+                  ) : bill ? (
+                    <>
+                      <div className="tm-bill-row">
+                        <span>Tu consumo</span>
+                        <strong>{money(bill.individual.total_dop)}</strong>
+                        <small>
+                          {bill.individual.orders}{" "}
+                          {bill.individual.orders === 1 ? "pedido" : "pedidos"}
+                        </small>
+                      </div>
+                      <div className="tm-bill-row total">
+                        <span>Total de la mesa</span>
+                        <strong>{money(bill.table.total_dop)}</strong>
+                        <small>
+                          {bill.table.orders}{" "}
+                          {bill.table.orders === 1 ? "pedido" : "pedidos"} ·{" "}
+                          {bill.table.participants.length}{" "}
+                          {bill.table.participants.length === 1
+                            ? "persona"
+                            : "personas"}
+                        </small>
+                      </div>
+                      {(bill.table.participants.length > 0 ||
+                        bill.table.shared_total_dop > 0) && (
+                        <ul className="tm-bill-people">
+                          {bill.table.participants.map((person) => (
+                            <li key={person.name}>
+                              <span>{person.name}</span>
+                              <strong>{money(person.total_dop)}</strong>
+                            </li>
+                          ))}
+                          {bill.table.shared_total_dop > 0 && (
+                            <li className="shared">
+                              <span>Pedidos compartidos</span>
+                              <strong>
+                                {money(bill.table.shared_total_dop)}
+                              </strong>
+                            </li>
+                          )}
+                        </ul>
+                      )}
+                      <p className="tm-bill-note">
+                        <ShieldCheck size={12} /> {bill.note}
+                      </p>
+                      {requests.some(
+                        (request) =>
+                          request.type === "close" && request.status === "open",
+                      ) ? (
+                        <p className="tm-close-pending">
+                          <DoorOpen size={13} /> Cierre solicitado. Espera a
+                          que el personal lo confirme.
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          className="tm-close-request"
+                          onClick={() =>
+                            void sendRequest("close", "shared", "")
+                          }
+                          disabled={requestBusy}
+                        >
+                          <DoorOpen size={14} /> Solicitar el cierre de la mesa
+                        </button>
+                      )}
+                      {requestError && (
+                        <p className="tm-gate-error">{requestError}</p>
+                      )}
+                    </>
+                  ) : null}
+                </div>
+              )}
+              <p>¿Para quién es la solicitud?</p>
+              <div className="tm-request-scope">
+                <button
+                  type="button"
+                  className={requestScope === "individual" ? "is-active" : ""}
+                  onClick={() => setRequestScope("individual")}
+                >
+                  Solo para mí
+                </button>
+                <button
+                  type="button"
+                  className={requestScope === "shared" ? "is-active" : ""}
+                  onClick={() => setRequestScope("shared")}
+                >
+                  Toda la mesa
+                </button>
+              </div>
+              <label className="tm-field">
+                Nota (opcional)
+                <textarea
+                  value={requestNote}
+                  onChange={(event) => setRequestNote(event.target.value)}
+                  maxLength={255}
+                  rows={2}
+                  placeholder="Ej. Traer la cuenta por separado"
+                />
+              </label>
+              {requestError && (
+                <p className="tm-gate-error">{requestError}</p>
+              )}
+              <button
+                type="button"
+                className="tm-primary"
+                onClick={sendRequest}
+                disabled={requestBusy}
+              >
+                {requestBusy ? "Enviando…" : "Enviar solicitud"}
+              </button>
+            </div>
+          )}
+          {cartError && !cartOpen && (
+            <p className="tm-gate-error">{cartError}</p>
+          )}
+          {page.categories.length === 0 && (
+            <p className="tm-empty">El menú todavía no tiene productos.</p>
+          )}
+          {page.categories.map((category) => (
+            <section className="tm-section" key={category.id}>
+              <h2>{category.name}</h2>
+              <ul>
+                {category.items.map((item) => (
+                  <li key={item.id} className="tm-item">
+                    {item.image_url && (
+                      <img className="tm-item-image" src={item.image_url} alt="" />
+                    )}
+                    <div className="tm-item-text">
+                      <div className="tm-item-top">
+                        <strong>{item.name}</strong>
+                        <div className="tm-item-actions">
+                          <span className="tm-price">{money(item.price_dop)}</span>
+                          {item.price_dop !== null && (
+                            <button
+                              type="button"
+                              className="tm-add"
+                              onClick={() => addItem(item.id)}
+                              disabled={addingId === item.id}
+                              aria-label={`Agregar ${item.name} al carrito`}
+                            >
+                              {addingId === item.id ? (
+                                <span className="tm-add-busy" />
+                              ) : (
+                                <Plus size={15} />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {item.description && <p>{item.description}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </main>
+      )}
+
+      {me && activeCart && savedCount > 0 && (
+        <button
+          type="button"
+          className="tm-cart-bar"
+          onClick={() => {
+            setCartOpen(true);
+            setCartError("");
+            loadCarts();
+          }}
+        >
+          <span className="tm-cart-bar-icon">
+            <ShoppingBag size={17} />
+            {savedCount}
+          </span>
+          <span className="tm-cart-bar-text">
+            {cartMode === "shared" ? "Carrito de la mesa" : "Mi carrito"}
+          </span>
+          <strong>{money(activeCart.subtotal_dop)}</strong>
+        </button>
+      )}
+
+      {me && cartOpen && activeCart && (
+        <div className="tm-cart-overlay">
+          <div
+            className="tm-cart-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Carrito"
+          >
+            <header className="tm-cart-head">
+              <div>
+                <p className="tm-eyebrow">TU PEDIDO</p>
+                <h2>{table.label}</h2>
+              </div>
+              <button
+                type="button"
+                className="tm-cart-close"
+                onClick={() => setCartOpen(false)}
+                aria-label="Cerrar carrito"
+              >
+                <X size={18} />
+              </button>
+            </header>
+
+            <div className="tm-cart-modes" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={cartMode === "individual"}
+                className={cartMode === "individual" ? "is-active" : ""}
+                onClick={() => {
+                  setCartMode("individual");
+                  setCartError("");
+                }}
+              >
+                Mi carrito
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={cartMode === "shared"}
+                className={cartMode === "shared" ? "is-active" : ""}
+                onClick={() => {
+                  setCartMode("shared");
+                  setCartError("");
+                }}
+              >
+                Compartido de la mesa
+              </button>
+            </div>
+            <p className="tm-cart-hint">
+              {cartMode === "shared"
+                ? "Todos en la mesa ven y editan este carrito."
+                : "Solo tú ves y editas este carrito."}
+            </p>
+
+            {activeCart.items.length === 0 ? (
+              <p className="tm-cart-empty">Todavía no hay productos aquí.</p>
+            ) : (
+              <ul className="tm-cart-lines">
+                {activeCart.items.map((line) => (
+                  <li key={line.id} className="tm-cart-line">
+                    <div className="tm-cart-line-text">
+                      <strong>{line.name}</strong>
+                      <span>
+                        {money(line.unit_price_dop)} c/u ·{" "}
+                        {money(line.line_total_dop)}
+                      </span>
+                      {cartMode === "shared" && line.added_by && (
+                        <small>Agregado por {line.added_by}</small>
+                      )}
+                      {!line.available && (
+                        <small className="tm-cart-warning">
+                          Este producto ya no está disponible. Quítalo para
+                          enviar el pedido.
+                        </small>
+                      )}
+                    </div>
+                    <div className="tm-qty">
+                      <button
+                        type="button"
+                        onClick={() => changeQuantity(line, line.quantity - 1)}
+                        disabled={cartBusy || line.quantity <= 1}
+                        aria-label={`Quitar uno de ${line.name}`}
+                      >
+                        <Minus size={13} />
+                      </button>
+                      <span>{line.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => changeQuantity(line, line.quantity + 1)}
+                        disabled={cartBusy || line.quantity >= 20}
+                        aria-label={`Agregar uno de ${line.name}`}
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="tm-cart-remove"
+                      onClick={() => removeLine(line)}
+                      disabled={cartBusy}
+                      aria-label={`Quitar ${line.name} del carrito`}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {activeCart.items.length > 0 && (
+              <label className="tm-field">
+                Nota para el personal (opcional)
+                <textarea
+                  value={cartNote}
+                  onChange={(event) => setCartNote(event.target.value)}
+                  maxLength={255}
+                  rows={2}
+                  placeholder="Ej. Sin cebolla, traer todo junto"
+                />
+              </label>
+            )}
+
+            {cartError && <p className="tm-gate-error">{cartError}</p>}
+
+            <div className="tm-cart-total">
+              <span>Total</span>
+              <strong>{money(activeCart.subtotal_dop)}</strong>
+            </div>
+            <button
+              type="button"
+              className="tm-primary"
+              onClick={submitCart}
+              disabled={
+                cartBusy ||
+                activeCart.items.length === 0 ||
+                activeCart.items.some((line) => !line.available)
+              }
+            >
+              {cartBusy
+                ? "Enviando…"
+                : `Enviar pedido · ${money(activeCart.subtotal_dop)}`}
+            </button>
+            <p className="tm-cart-note">
+              El pedido queda pendiente hasta que el personal lo acepte. Los
+              precios se confirman en el restaurante.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <footer className="tm-footer">
+        <span className="tm-footer-table">{table.label}</span>
+        <span>Menú digital · ENLÁZATE</span>
+      </footer>
+    </div>
+  );
+}

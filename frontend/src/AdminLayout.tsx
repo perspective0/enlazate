@@ -1,12 +1,12 @@
 import {ReactNode,useEffect,useState} from 'react';
-import {Activity,BarChart3,Box,ChevronRight,Factory,LayoutDashboard,LogOut,Menu,Package,ScanLine,Settings,ShoppingBag,ShieldCheck,Users,X} from 'lucide-react';
-import QrManager from './QrManager';import Production from './Production';import Analytics from './Analytics';import AdminModules from './AdminModules';import SummaryDashboard from './SummaryDashboard';import './adminlayout.css';import './adminsidebar.css';
+import {Activity,BarChart3,Box,ChevronRight,Factory,LayoutDashboard,LogOut,Menu,Package,ScanLine,Settings,ShoppingBag,ShieldCheck,UserCog,Users,X} from 'lucide-react';
+import QrManager from './QrManager';import Production from './Production';import Analytics from './Analytics';import AdminModules from './AdminModules';import SummaryDashboard from './SummaryDashboard';import TeamManager from './TeamManager';import './adminlayout.css';import './adminsidebar.css';
 type Props={api:string;session:any;onLogout:()=>void};
 const groups=[
  {label:'INICIO',links:[['Resumen','/admin',LayoutDashboard]]},
  {label:'OPERACIÓN',links:[['Pedidos','/admin/orders',ShoppingBag],['Productos','/admin/products',Package],['Clientes','/admin/customers',Users]]},
  {label:'HERRAMIENTAS',links:[['Códigos QR','/admin/qr',ScanLine],['Producción','/admin/production',Factory],['Analítica','/admin/analytics',BarChart3],['Páginas digitales','/admin/digital-pages',Box]]},
- {label:'SISTEMA',links:[['Configuración','/admin/settings',Settings]]}
+ {label:'SISTEMA',links:[['Equipo','/admin/team',UserCog],['Configuración','/admin/settings',Settings]]}
 ] as const;
 const links=groups.flatMap(group=>group.links);
 
@@ -24,6 +24,7 @@ export default function AdminLayout({api,session,onLogout}:Props){
  if(path==='/admin/qr')content=<QrManager api={api} csrf={session.csrf} onClose={()=>{location.href='/admin'}}/>;
  else if(path==='/admin/production')content=<Production api={api} csrf={session.csrf}/>;
  else if(path==='/admin/analytics')content=<Analytics api={api}/>;
+ else if(path==='/admin/team')content=<TeamManager api={api} csrf={session.csrf}/>;
  else if(path.startsWith('/admin/')){
   const module=path.split('/').pop();
   if(['products','customers','orders','suppliers','digital-pages','settings'].includes(module||''))content=<AdminModules api={api} csrf={session.csrf} session={session} module={module as any}/>;

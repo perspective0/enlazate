@@ -23,10 +23,14 @@ import {
   EyeOff,
   ArrowUp,
   ArrowDown,
+  BarChart3,
+  MousePointerClick,
+  TrendingUp,
 } from "lucide-react";
 import "./digitalpages.css";
 import "./digitalpagesmanagement.css";
 import "./digitalpageform.css";
+import TableManager from "./TableManager";
 
 type PageType =
   | "menu"
@@ -1380,6 +1384,10 @@ function ManagePage({
                 </button>
               </div>
             </form>
+            <PageAnalytics api={api} pageId={pageId} />
+            {isMenu && (
+              <TableManager api={api} csrf={csrf} pageId={pageId} />
+            )}
             {isMenu && (
               <section className="digital-menu-builder">
                 <div className="digital-builder-heading">
@@ -1729,6 +1737,224 @@ function ManagePage({
         )}
       </section>
     </div>
+  );
+}
+
+type PageAnalyticsData = {
+  days: number;
+  views: { total: number; unique: number };
+  clicks: { total: number; unique: number };
+  ctr: number;
+  by_day: { day: string; views: number | string; clicks: number | string }[];
+  top_targets: { label: string; type: string; total: number | string }[];
+  last_view: string | null;
+};
+
+const clickTypeLabel: Record<string, string> = {
+  link: "Enlace",
+  cta: "Botón",
+  copy: "Copiar",
+  section: "Sección",
+  share: "Compartir",
+  social: "Red social",
+  call: "Llamada",
+  email: "Correo",
+};
+
+function analyticsSeries(data: PageAnalyticsData) {
+  const map = new Map<string, { views: number; clicks: number }>();
+  data.by_day.forEach((row) => {
+    map.set(String(row.day).slice(0, 10), {
+      views: Number(row.views) || 0,
+      clicks: Number(row.clicks) || 0,
+    });
+  });
+  const series: {
+    key: string;
+    label: string;
+    views: number;
+    clicks: number;
+  }[] = [];
+  const today = new Date();
+  for (let offset = data.days - 1; offset >= 0; offset -= 1) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - offset);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const found = map.get(key);
+    series.push({
+      key,
+      label: date.toLocaleDateString("es-DO", {
+        day: "numeric",
+        month: "short",
+      }),
+      views: found?.views || 0,
+      clicks: found?.clicks || 0,
+    });
+  }
+  return series;
+}
+
+function PageAnalytics({ api, pageId }: { api: string; pageId: number }) {
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState<PageAnalyticsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    setLoading(true);
+    setError("");
+    request<PageAnalyticsData>(
+      api,
+      `/api/admin/digital-pages/${pageId}/analytics?days=${days}`,
+    )
+      .then(setData)
+      .catch((reason) =>
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "No se pudo cargar el rendimiento de la página",
+        ),
+      )
+      .finally(() => setLoading(false));
+  }, [api, pageId, days]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const series = useMemo(() => (data ? analyticsSeries(data) : []), [data]);
+  const max = Math.max(
+    ...series.map((point) => Math.max(point.views, point.clicks)),
+    1,
+  );
+  const viewTotal = data?.views.total || 0;
+  const clickTotal = data?.clicks.total || 0;
+  const step = Math.max(1, Math.ceil(series.length / 6));
+  return (
+    <section className="digital-analytics">
+      <div className="digital-analytics-head">
+        <div>
+          <p className="eyebrow">RENDIMIENTO</p>
+          <h3>Vistas y clics</h3>
+          <p>Actividad registrada en esta página digital.</p>
+        </div>
+        <div className="digital-analytics-actions">
+          <div
+            className="digital-analytics-range"
+            role="group"
+            aria-label="Periodo de analítica"
+          >
+            {[7, 30, 90].map((value) => (
+              <button
+                type="button"
+                key={value}
+                className={days === value ? "active" : ""}
+                aria-pressed={days === value}
+                onClick={() => setDays(value)}
+              >
+                {value} días
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={load}
+            disabled={loading}
+            aria-label="Actualizar rendimiento"
+            title="Actualizar rendimiento"
+          >
+            <RefreshCw size={15} />
+          </button>
+        </div>
+      </div>
+      {error && (
+        <div className="alert" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="digital-analytics-metrics">
+        <div>
+          <span className="blue">
+            <BarChart3 size={15} />
+          </span>
+          <small>Vistas</small>
+          <strong>{loading && !data ? "—" : viewTotal}</strong>
+        </div>
+        <div>
+          <span className="green">
+            <Globe2 size={15} />
+          </span>
+          <small>Visitantes únicos</small>
+          <strong>{loading && !data ? "—" : data?.views.unique || 0}</strong>
+        </div>
+        <div>
+          <span className="violet">
+            <MousePointerClick size={15} />
+          </span>
+          <small>Clics</small>
+          <strong>{loading && !data ? "—" : clickTotal}</strong>
+        </div>
+        <div>
+          <span className="amber">
+            <TrendingUp size={15} />
+          </span>
+          <small>Clics por vista</small>
+          <strong>{loading && !data ? "—" : `${data?.ctr || 0}%`}</strong>
+        </div>
+      </div>
+      <div className="digital-analytics-legend">
+        <span>
+          <i className="views" /> Vistas
+        </span>
+        <span>
+          <i className="clicks" /> Clics
+        </span>
+      </div>
+      <div className="digital-analytics-chart">
+        {series.map((point, index) => (
+          <div
+            className="digital-analytics-col"
+            key={point.key}
+            title={`${point.label}: ${point.views} vistas · ${point.clicks} clics`}
+          >
+            <div>
+              <i
+                className="views"
+                style={{ height: `${Math.max(3, (point.views / max) * 100)}%` }}
+              />
+              <i
+                className="clicks"
+                style={{ height: `${Math.max(3, (point.clicks / max) * 100)}%` }}
+              />
+            </div>
+            <small>{days <= 7 || index % step === 0 ? point.label : ""}</small>
+          </div>
+        ))}
+      </div>
+      <div className="digital-analytics-targets">
+        <div>
+          <h4>Qué están abriendo</h4>
+          <p>Objetivos con más clics en el periodo.</p>
+        </div>
+        {data && data.top_targets.length > 0 ? (
+          <ol>
+            {data.top_targets.map((target) => (
+              <li key={`${target.type}-${target.label}`}>
+                <span>{clickTypeLabel[target.type] || "Clic"}</span>
+                <strong>{target.label}</strong>
+                <b>{Number(target.total)}</b>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="digital-analytics-empty">
+            {loading
+              ? "Cargando actividad…"
+              : viewTotal === 0 && clickTotal === 0
+                ? "Aún no hay actividad en este periodo. Comparte el enlace o úsalo como destino de un QR."
+                : "Todavía no se han registrado clics en este periodo."}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 

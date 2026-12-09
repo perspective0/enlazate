@@ -20,17 +20,19 @@ import "./styles.css";
 import QrManager from "./QrManager";
 import Store from "./Store";
 import DigitalPage from "./DigitalPage";
+import TableMenu from "./TableMenu";
 import Production from "./Production";
 import Analytics from "./Analytics";
 import Marketing from "./Marketing";
 import AdminModules from "./AdminModules";
 import AdminHome from "./AdminHome";
 import AdminLayout from "./AdminLayout";
+import StaffApp from "./StaffApp";
 import "./brand-theme.css";
 const api = import.meta.env.VITE_API_URL || "";
 type Session = {
   authenticated: boolean;
-  admin?: { name: string; email: string };
+  admin?: { id?: number; name: string; email: string; role?: string };
   csrf?: string;
 };
 async function request(path: string, options: RequestInit = {}) {
@@ -187,6 +189,8 @@ function Login({ onLogin }: { onLogin: (s: Session) => void }) {
         body: JSON.stringify({ email, password }),
       });
       onLogin(s);
+      // El personal no usa el panel del propietario.
+      if (s.admin?.role === "staff") location.href = "/staff";
     } catch (x) {
       setError(x instanceof Error ? x.message : "Error de acceso");
     }
@@ -397,10 +401,23 @@ function App() {
   }, []);
   if (loading) return <div className="loading">Cargando ENLÁZATE…</div>;
   if (location.pathname === "/catalogo") return <Store api={api} />;
+  const tableRoute = location.pathname.match(
+    /^\/r\/([a-z0-9-]+)\/mesa\/([A-Za-z0-9]{10})\/?$/,
+  );
+  if (tableRoute)
+    return (
+      <TableMenu
+        api={api}
+        slug={tableRoute[1]}
+        code={tableRoute[2].toUpperCase()}
+      />
+    );
   if (location.pathname.startsWith("/p/"))
     return <DigitalPage api={api} slug={location.pathname.slice(3)} />;
+  if (location.pathname.startsWith("/staff"))
+    return <StaffApp api={api} />;
   if (location.pathname.startsWith("/admin"))
-    return session?.authenticated ? (
+    return session?.authenticated && session.admin?.role === "owner" ? (
       <AdminLayout
         api={api}
         session={session}
@@ -409,6 +426,30 @@ function App() {
           setSession({ authenticated: false });
         }}
       />
+    ) : session?.authenticated ? (
+      <div className="login-page">
+        <div className="login-card">
+          <p className="eyebrow">ACCESO DEL PROPIETARIO</p>
+          <h2>Este panel es del propietario</h2>
+          <p className="muted">
+            Tu acceso es del equipo. Atiende los pedidos en el panel del
+            equipo.
+          </p>
+          <a className="button full" href="/staff">
+            Ir a Pedidos
+          </a>
+          <button
+            type="button"
+            className="button secondary full"
+            onClick={async () => {
+              await request("/api/auth/logout", { method: "POST" });
+              setSession({ authenticated: false });
+            }}
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
     ) : (
       <Login onLogin={setSession} />
     );

@@ -38,7 +38,13 @@ session_start();
 function db(): PDO { static $pdo; if (!$pdo) { $pdo = new PDO(sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3306', getenv('DB_NAME') ?: 'enlazate'), getenv('DB_USER') ?: 'root', getenv('DB_PASSWORD') ?: '', [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]); } return $pdo; }
 function json_response(mixed $data, int $status=200): never { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES); exit; }
 function body(): array { $data=json_decode(file_get_contents('php://input'), true); return is_array($data) ? $data : []; }
-function require_admin(): array { if (empty($_SESSION['admin_id'])) json_response(['message'=>'Autenticación requerida'],401); $s=$_SESSION['csrf'] ??= bin2hex(random_bytes(24)); return ['id'=>(int)$_SESSION['admin_id'],'csrf'=>$s]; }
+// Siempre se consulta la base: un acceso desactivado o con otro rol pierde su
+// sesión abierta en la siguiente petición.
+function admin_role(): string { if (empty($_SESSION['admin_id'])) return ''; try { $q=db()->prepare('SELECT role, is_active FROM admins WHERE id=? LIMIT 1'); $q->execute([(int)$_SESSION['admin_id']]); $row=$q->fetch(); } catch (Throwable $e) { return ''; } if ($row && (int)$row['is_active']===1 && in_array($row['role'],['owner','staff'],true)) { $_SESSION['admin_role']=$row['role']; return $row['role']; } unset($_SESSION['admin_id'],$_SESSION['admin_name'],$_SESSION['admin_email'],$_SESSION['admin_role'],$_SESSION['csrf']); return ''; }
+// El propietario administra todo el panel.
+function require_admin(): array { if (empty($_SESSION['admin_id'])) json_response(['message'=>'Autenticación requerida'],401); if (admin_role()!=='owner') json_response(['message'=>'Esta sección es solo para el propietario'],403); $s=$_SESSION['csrf'] ??= bin2hex(random_bytes(24)); return ['id'=>(int)$_SESSION['admin_id'],'csrf'=>$s,'role'=>'owner']; }
+// El equipo atiende pedidos; el propietario también puede.
+function require_staff(): array { if (empty($_SESSION['admin_id'])) json_response(['message'=>'Autenticación requerida'],401); $role=admin_role(); if (!in_array($role,['owner','staff'],true)) json_response(['message'=>'No tienes permiso para esta sección'],403); $s=$_SESSION['csrf'] ??= bin2hex(random_bytes(24)); return ['id'=>(int)$_SESSION['admin_id'],'csrf'=>$s,'role'=>$role]; }
 function valid_destination(mixed $value): string { $url=trim((string)$value); if ($url==='' || strlen($url)>2048 || !filter_var($url,FILTER_VALIDATE_URL)) json_response(['message'=>'El destino no es una URL válida'],422); $scheme=strtolower((string)parse_url($url,PHP_URL_SCHEME)); if (!in_array($scheme,['http','https'],true)) json_response(['message'=>'Solo se permiten destinos HTTP o HTTPS'],422); if (preg_match('/[\x00-\x1F\x7F]/',$url) || preg_match('/^(javascript|data|vbscript):/i',$url)) json_response(['message'=>'Destino no permitido'],422); return $url; }
 function public_qr_url(string $publicId): string { $base=rtrim(getenv('QR_BASE_URL') ?: ((getenv('APP_URL') ?: 'http://localhost:8080').'/r'),'/'); return $base.'/'.$publicId; }
 function new_public_id(PDO $pdo): string { do { $id=strtoupper(substr(bin2hex(random_bytes(8)),0,12)); $q=$pdo->prepare('SELECT 1 FROM qr_codes WHERE public_id=?'); $q->execute([$id]); } while ($q->fetchColumn()); return $id; }
@@ -49,36 +55,3 @@ function user_device(): string { $ua=$_SERVER['HTTP_USER_AGENT'] ?? ''; return p
 function storage_path(): string { $path=dirname(__DIR__,2).DIRECTORY_SEPARATOR.'storage'.DIRECTORY_SEPARATOR.'uploads'; if(!is_dir($path))mkdir($path,0750,true); return $path; }
 function rate_limit(string $key,int $max,int $window): void { $dir=dirname(__DIR__,2).DIRECTORY_SEPARATOR.'storage'.DIRECTORY_SEPARATOR.'rate';if(!is_dir($dir))mkdir($dir,0750,true);$file=$dir.DIRECTORY_SEPARATOR.hash('sha256',$key).'.json';$now=time();$data=is_file($file)?json_decode((string)file_get_contents($file),true):[];if(!is_array($data)||($data['reset']??0)<$now)$data=['count'=>0,'reset'=>$now+$window];$data['count']++;file_put_contents($file,json_encode($data),LOCK_EX);if($data['count']>$max){header('Retry-After: '.max(1,$data['reset']-$now));json_response(['message'=>'Demasiados intentos. Intenta más tarde.'],429);}}
 
-// ---------- Additional utilities for production ----------
-
-// CSRF middleware – validates X‑CSRF‑Token for admin routes
-function require_admin_csrf(array $admin): void {
-    $provided = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-    if ($provided !== $admin['csrf']) {
-        json_response(['message' => t('csrf_invalid')], 419);
-    }
-}
-
-// Simple i18n helper – loads language files from /backend/src/lang/
-function t(string $key, string $lang = 'es'): string {
-    static $catalog = [];
-    if (!isset($catalog[$lang])) {
-        $file = __DIR__ . '/lang/' . $lang . '.php';
-        $catalog[$lang] = is_readable($file) ? include $file : [];
-    }
-    return $catalog[$lang][$key] ?? $key;
-}
-
-// Rate‑limit wrapper for public endpoints (allows custom limits)
-function public_rate_limit(string $key, int $max = 60, int $window = 60): void {
-    rate_limit($key, $max, $window);
-}
-
-// Health‑check endpoint – returns basic service status
-function health_check(): void {
-    json_response([
-        'ok' => true,
-        'service' => 'enlazate-api',
-        'timestamp' => date(DATE_ATOM)
-    ], 200);
-}

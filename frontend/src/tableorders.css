@@ -1,0 +1,517 @@
+.to-admin {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 4% 60px;
+  color: #0c233f;
+}
+
+.to-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.to-head h1 {
+  margin: 4px 0 6px;
+  font: 800 30px Montserrat, "Segoe UI", sans-serif;
+  letter-spacing: -0.05em;
+}
+
+.to-head .muted {
+  margin: 0;
+  font-size: 13px;
+  color: #63788c;
+}
+
+.to-head-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.to-page-select {
+  display: grid;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #63788c;
+}
+
+.to-page-select select,
+.to-select select {
+  padding: 9px 10px;
+  border: 1px solid #d5dce2;
+  border-radius: 6px;
+  background: #fff;
+  color: #0c233f;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.to-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.to-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid #e3ebf1;
+  border-radius: 999px;
+  background: #fff;
+  color: #51606d;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.to-filters button span {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #f2f7f9;
+  color: #63788c;
+  font-size: 10.5px;
+  text-align: center;
+}
+
+.to-filters button:hover {
+  border-color: #b9d8d6;
+}
+
+.to-filters button.active {
+  border-color: #19aaa6;
+  background: #eaf7f6;
+  color: #0f7b77;
+}
+
+.to-filters button.active span {
+  background: #19aaa6;
+  color: #fff;
+}
+
+.to-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.to-search {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid #d5dce2;
+  border-radius: 6px;
+  background: #fff;
+  color: #63788c;
+}
+
+.to-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #0c233f;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.to-search button {
+  border: 0;
+  background: none;
+  color: #63788c;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.to-select {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #63788c;
+}
+
+.to-state {
+  padding: 26px 0;
+  text-align: center;
+  color: #63788c;
+  font-size: 13px;
+}
+
+.to-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 46px 20px;
+  border: 1px dashed #d5dce2;
+  border-radius: 10px;
+  background: #fff;
+  text-align: center;
+  color: #63788c;
+}
+
+.to-empty strong {
+  color: #0c233f;
+  font-size: 14px;
+}
+
+.to-empty span {
+  font-size: 12px;
+}
+
+.to-list {
+  display: grid;
+  gap: 10px;
+}
+
+.to-card {
+  background: #fff;
+  border: 1px solid #e3ebf1;
+  border-left: 4px solid #d5dce2;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(12, 35, 63, 0.04);
+  overflow: hidden;
+}
+
+.to-card.pending {
+  border-left-color: #d99a2b;
+}
+
+.to-card.accepted {
+  border-left-color: #2f7fd1;
+}
+
+.to-card.preparing {
+  border-left-color: #19aaa6;
+}
+
+.to-card.ready {
+  border-left-color: #2f9e63;
+}
+
+.to-card.delivered {
+  border-left-color: #9aa9b5;
+}
+
+.to-card.cancelled {
+  border-left-color: #c0392b;
+  opacity: 0.82;
+}
+
+.to-card-main {
+  padding: 14px 16px;
+}
+
+.to-card-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.to-card-id strong {
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+.to-status {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.to-status.pending {
+  background: #fdf3e2;
+  color: #9a6a12;
+}
+
+.to-status.accepted {
+  background: #e8f1fb;
+  color: #1f5f9e;
+}
+
+.to-status.preparing {
+  background: #eaf7f6;
+  color: #0f7b77;
+}
+
+.to-status.ready {
+  background: #e7f6ec;
+  color: #1f7a4a;
+}
+
+.to-status.delivered {
+  background: #eef2f5;
+  color: #51606d;
+}
+
+.to-status.cancelled {
+  background: #fdecea;
+  color: #a02a1e;
+}
+
+.to-mode {
+  padding: 2px 7px;
+  border: 1px solid #e3ebf1;
+  border-radius: 4px;
+  color: #63788c;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.to-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: #63788c;
+}
+
+.to-card-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.to-card-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  font-size: 12px;
+  color: #51606d;
+}
+
+.to-card-summary strong {
+  font-size: 15px;
+  color: #0c233f;
+}
+
+.to-card-note {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 5px;
+  background: #f7fafc;
+  color: #51606d;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.to-card-note.cancel {
+  background: #fdecea;
+  color: #a02a1e;
+}
+
+.to-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.to-card-actions .button {
+  padding: 8px 12px;
+  font-size: 11.5px;
+}
+
+.to-admin .button.danger {
+  border: 0;
+  border-radius: 5px;
+  background: #c0392b;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.to-admin .button.danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.to-detail-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: #0f7b77;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.to-cancel-form {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #f3cfcb;
+  border-radius: 7px;
+  background: #fff8f7;
+}
+
+.to-cancel-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #a02a1e;
+}
+
+.to-cancel-form textarea {
+  padding: 8px 10px;
+  border: 1px solid #e3b8b2;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+  color: #0c233f;
+  resize: vertical;
+}
+
+.to-cancel-form > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.to-detail {
+  padding: 14px 16px 16px;
+  border-top: 1px solid #edf0f2;
+  background: #fbfdfe;
+}
+
+.to-items {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.to-items li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  padding: 7px 10px;
+  border: 1px solid #e3ebf1;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12px;
+}
+
+.to-items li small {
+  grid-column: 1;
+  color: #63788c;
+  font-size: 10.5px;
+}
+
+.to-items li strong {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  font-size: 12.5px;
+}
+
+.to-history strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #63788c;
+}
+
+.to-history ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.to-history li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 11.5px;
+}
+
+.to-history li span {
+  font-weight: 700;
+}
+
+.to-history li small {
+  color: #63788c;
+  font-size: 10.5px;
+}
+
+@media (max-width: 640px) {
+  .to-admin {
+    padding: 26px 16px 50px;
+  }
+
+  .to-head h1 {
+    font-size: 25px;
+  }
+
+  .to-head-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .to-page-select {
+    flex: 1;
+  }
+
+  .to-page-select select {
+    width: 100%;
+  }
+
+  .to-toolbar {
+    flex-direction: column;
+  }
+
+  .to-select {
+    justify-content: space-between;
+  }
+
+  .to-select select {
+    flex: 1;
+  }
+
+  .to-detail-toggle {
+    margin-left: 0;
+  }
+}
