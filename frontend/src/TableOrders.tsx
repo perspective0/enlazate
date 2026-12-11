@@ -145,12 +145,14 @@ export default function TableOrders({
   pages,
   pageId,
   onPageChange,
+  canSwitch,
 }: {
   api: string;
   csrf?: string;
   pages: PageOption[];
   pageId: number | null;
   onPageChange: (id: number) => void;
+  canSwitch: boolean;
 }) {
   const [items, setItems] = useState<Order[]>([]);
   const [counts, setCounts] = useState<Counts>({});
@@ -349,7 +351,7 @@ export default function TableOrders({
           </p>
         </div>
         <div className="to-head-actions">
-          {pages.length > 1 ? (
+          {pages.length > 1 && canSwitch ? (
             <label className="to-page-select">
               Restaurante
               <select

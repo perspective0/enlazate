@@ -130,12 +130,14 @@ export default function StaffTables({
   pages,
   pageId,
   onPageChange,
+  canSwitch,
 }: {
   api: string;
   csrf?: string;
   pages: PageOption[];
   pageId: number | null;
   onPageChange: (id: number) => void;
+  canSwitch: boolean;
 }) {
   const [items, setItems] = useState<StaffTable[]>([]);
   const [loading, setLoading] = useState(true);
@@ -456,7 +458,7 @@ export default function StaffTables({
           </p>
         </div>
         <div className="staff-section-actions">
-          {pages.length > 1 ? (
+          {pages.length > 1 && canSwitch ? (
             <label className="staff-page-select">
               Restaurante
               <select

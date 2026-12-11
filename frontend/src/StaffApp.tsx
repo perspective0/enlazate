@@ -288,6 +288,7 @@ export default function StaffApp({ api }: { api: string }) {
             pages={pagesState?.items || []}
             pageId={pageId}
             onPageChange={setPageId}
+            canSwitch={!isStaff}
           />
         )}
         {tab === "requests" && (
@@ -297,6 +298,7 @@ export default function StaffApp({ api }: { api: string }) {
             pages={pagesState?.items || []}
             pageId={pageId}
             onPageChange={setPageId}
+            canSwitch={!isStaff}
           />
         )}
         {tab === "tables" && (
@@ -306,6 +308,7 @@ export default function StaffApp({ api }: { api: string }) {
             pages={pagesState?.items || []}
             pageId={pageId}
             onPageChange={setPageId}
+            canSwitch={!isStaff}
           />
         )}
       </main>
