@@ -816,11 +816,10 @@ function table_client_requests(string $slug, string $publicId): never {
 }
 
 // Resumen informativo de consumos. No es una factura ni procesa pagos.
-function table_client_bill(string $slug, string $publicId): never {
-    [$pdo, , $session, $participant] = table_client_context($slug, $publicId);
+// Devuelve los totales de la mesa y el consumo por participante.
+function table_bill_totals(PDO $pdo, array $session): array {
     $query = $pdo->prepare("SELECT o.participant_id, o.mode, o.total_dop, p.display_name participant_name, COALESCE((SELECT SUM(i.quantity) FROM table_order_items i WHERE i.order_id = o.id), 0) item_count FROM table_orders o LEFT JOIN table_participants p ON p.id = o.participant_id WHERE o.session_id = ? AND o.status <> 'cancelled' ORDER BY o.id");
     $query->execute([(int)$session['id']]);
-    $individual = ['orders' => 0, 'items' => 0, 'total_dop' => 0.0];
     $table = ['orders' => 0, 'items' => 0, 'total_dop' => 0.0, 'shared_total_dop' => 0.0];
     $byParticipant = [];
     foreach ($query->fetchAll() as $row) {
@@ -833,23 +832,35 @@ function table_client_bill(string $slug, string $publicId): never {
             $table['shared_total_dop'] = round($table['shared_total_dop'] + $total, 2);
             continue;
         }
-        if ((int)$row['participant_id'] === (int)$participant['id']) {
-            $individual['orders']++;
-            $individual['items'] += $items;
-            $individual['total_dop'] = round($individual['total_dop'] + $total, 2);
-        }
         $name = $row['participant_name'] ?: 'Cliente';
-        if (!isset($byParticipant[$name])) $byParticipant[$name] = ['name' => $name, 'orders' => 0, 'items' => 0, 'total_dop' => 0.0];
-        $byParticipant[$name]['orders']++;
-        $byParticipant[$name]['items'] += $items;
-        $byParticipant[$name]['total_dop'] = round($byParticipant[$name]['total_dop'] + $total, 2);
+        $key = $row['participant_id'] !== null ? 'id:' . (int)$row['participant_id'] : 'name:' . $name;
+        if (!isset($byParticipant[$key])) $byParticipant[$key] = ['name' => $name, 'orders' => 0, 'items' => 0, 'total_dop' => 0.0];
+        $byParticipant[$key]['orders']++;
+        $byParticipant[$key]['items'] += $items;
+        $byParticipant[$key]['total_dop'] = round($byParticipant[$key]['total_dop'] + $total, 2);
     }
     $people = array_values($byParticipant);
     usort($people, fn(array $a, array $b) => strcasecmp($a['name'], $b['name']));
-    json_response([
-        'individual' => $individual + ['participant_name' => $participant['display_name']],
+    return [
         'table' => $table + ['participants' => $people],
+        'by_participant' => $byParticipant,
         'note' => 'Resumen informativo. El pago se realiza con el personal.',
+    ];
+}
+
+function table_client_bill(string $slug, string $publicId): never {
+    [$pdo, , $session, $participant] = table_client_context($slug, $publicId);
+    $bill = table_bill_totals($pdo, $session);
+    $own = $bill['by_participant']['id:' . (int)$participant['id']] ?? ['orders' => 0, 'items' => 0, 'total_dop' => 0.0];
+    json_response([
+        'individual' => [
+            'participant_name' => $participant['display_name'],
+            'orders' => $own['orders'],
+            'items' => $own['items'],
+            'total_dop' => $own['total_dop'],
+        ],
+        'table' => $bill['table'],
+        'note' => $bill['note'],
     ]);
 }
 
@@ -950,9 +961,10 @@ function table_close_session_record(PDO $pdo, array $session, int $adminId, stri
     }
 }
 
-function table_staff_tables(): never {
+function table_staff_tables(array $admin): never {
     $pageId = (int)($_GET['page_id'] ?? 0);
     $pdo = db();
+    require_staff_page($admin, $pageId);
     $page = table_page_or_404($pdo, $pageId);
     $query = $pdo->prepare("SELECT t.id, t.public_id, t.label, t.zone, t.seats, s.id session_id, s.public_id session_public_id, s.started_at session_started_at, (SELECT COUNT(*) FROM table_participants p WHERE p.session_id = s.id AND p.status = 'active' AND p.expires_at > ?) participant_count, (SELECT COUNT(*) FROM table_orders o WHERE o.session_id = s.id AND o.status IN ('pending','accepted','preparing','ready')) open_orders, (SELECT COUNT(*) FROM table_requests r WHERE r.session_id = s.id AND r.status = 'open') open_requests, EXISTS (SELECT 1 FROM table_requests c WHERE c.session_id = s.id AND c.status = 'open' AND c.type = 'close') close_requested FROM restaurant_tables t LEFT JOIN table_sessions s ON s.table_id = t.id AND s.status = 'open' WHERE t.page_id = ? AND t.is_active = 1 ORDER BY t.sort_order, t.id");
     $query->execute([table_now(), $pageId]);
@@ -971,6 +983,70 @@ function table_staff_tables(): never {
     json_response(['items' => $items, 'page' => ['id' => (int)$page['id'], 'title' => $page['title'], 'slug' => $page['slug']]]);
 }
 
+// Detalle de una mesa para el panel del equipo: participantes, pedidos,
+// solicitudes abiertas y consumo. Solo lee datos.
+function table_staff_table_detail(int $tableId, array $admin): never {
+    $pdo = db();
+    $query = $pdo->prepare('SELECT id, page_id, label, zone, seats FROM restaurant_tables WHERE id = ? LIMIT 1');
+    $query->execute([$tableId]);
+    $table = $query->fetch();
+    if (!$table) json_response(['message' => 'Mesa no encontrada'], 404);
+    require_staff_page($admin, (int)$table['page_id']);
+    $payload = [
+        'table' => [
+            'id' => (int)$table['id'],
+            'label' => $table['label'],
+            'zone' => $table['zone'],
+            'seats' => $table['seats'] !== null ? (int)$table['seats'] : null,
+        ],
+        'session' => null,
+        'participants' => [],
+        'orders' => [],
+        'requests' => [],
+        'bill' => null,
+    ];
+    $session = table_open_session($pdo, $tableId);
+    if (!$session) json_response($payload);
+    $payload['session'] = [
+        'public_id' => $session['public_id'],
+        'started_at' => $session['started_at'],
+    ];
+    $people = $pdo->prepare("SELECT public_id, display_name, joined_at FROM table_participants WHERE session_id = ? AND status = 'active' AND expires_at > ? ORDER BY joined_at, id");
+    $people->execute([(int)$session['id'], table_now()]);
+    $payload['participants'] = array_map(fn(array $row) => [
+        'public_id' => $row['public_id'],
+        'name' => $row['display_name'],
+        'joined_at' => $row['joined_at'],
+    ], $people->fetchAll());
+    $orders = $pdo->prepare("SELECT o.id, o.order_number, o.mode, o.status, o.total_dop, o.notes, o.cancel_reason, o.created_at, p.display_name participant_name, COALESCE((SELECT SUM(i.quantity) FROM table_order_items i WHERE i.order_id = o.id), 0) item_count FROM table_orders o LEFT JOIN table_participants p ON p.id = o.participant_id WHERE o.session_id = ? ORDER BY FIELD(o.status,'pending','accepted','preparing','ready'), o.created_at ASC, o.id ASC LIMIT 40");
+    $orders->execute([(int)$session['id']]);
+    $payload['orders'] = array_map(fn(array $row) => [
+        'id' => (int)$row['id'],
+        'order_number' => $row['order_number'],
+        'mode' => $row['mode'],
+        'status' => $row['status'],
+        'total_dop' => (float)$row['total_dop'],
+        'notes' => $row['notes'],
+        'cancel_reason' => $row['cancel_reason'],
+        'created_at' => $row['created_at'],
+        'participant_name' => $row['participant_name'],
+        'item_count' => (int)$row['item_count'],
+    ], $orders->fetchAll());
+    $requests = $pdo->prepare("SELECT r.id, r.type, r.scope, r.note, r.created_at, p.display_name participant_name FROM table_requests r LEFT JOIN table_participants p ON p.id = r.participant_id WHERE r.session_id = ? AND r.status = 'open' ORDER BY r.created_at, r.id");
+    $requests->execute([(int)$session['id']]);
+    $payload['requests'] = array_map(fn(array $row) => [
+        'id' => (int)$row['id'],
+        'type' => $row['type'],
+        'scope' => $row['scope'],
+        'note' => $row['note'],
+        'created_at' => $row['created_at'],
+        'participant_name' => $row['participant_name'],
+    ], $requests->fetchAll());
+    $bill = table_bill_totals($pdo, $session);
+    $payload['bill'] = ['table' => $bill['table'], 'note' => $bill['note']];
+    json_response($payload);
+}
+
 function table_staff_close_table(int $tableId, array $admin): never {
     $data = body();
     $reason = trim((string)($data['reason'] ?? ''));
@@ -980,6 +1056,7 @@ function table_staff_close_table(int $tableId, array $admin): never {
     $query->execute([$tableId]);
     $table = $query->fetch();
     if (!$table) json_response(['message' => 'Mesa no encontrada'], 404);
+    require_staff_page($admin, (int)$table['page_id']);
     $session = table_open_session($pdo, $tableId);
     if (!$session) json_response(['message' => 'Esta mesa no tiene una sesión abierta'], 404);
     $blocked = table_close_session_record($pdo, $session, (int)$admin['id'], $reason);
@@ -1138,7 +1215,7 @@ function table_client_orders(string $slug, string $publicId): never {
     $query = $pdo->prepare("SELECT * FROM table_orders WHERE session_id = ? AND (mode = 'shared' OR participant_id = ?) ORDER BY created_at DESC, id DESC LIMIT 50");
     $query->execute([(int)$session['id'], (int)$participant['id']]);
     $orders = [];
-    $itemsQuery = $pdo->prepare('SELECT name, quantity, line_total_dop FROM table_order_items WHERE order_id = ? ORDER BY id');
+    $itemsQuery = $pdo->prepare('SELECT name, quantity, notes, line_total_dop FROM table_order_items WHERE order_id = ? ORDER BY id');
     $historyQuery = $pdo->prepare('SELECT status, created_at FROM table_order_status_history WHERE order_id = ? ORDER BY id');
     foreach ($query->fetchAll() as $order) {
         $itemsQuery->execute([(int)$order['id']]);
@@ -1155,6 +1232,7 @@ function table_client_orders(string $slug, string $publicId): never {
             'items' => array_map(fn(array $row) => [
                 'name' => $row['name'],
                 'quantity' => (int)$row['quantity'],
+                'notes' => $row['notes'],
                 'line_total_dop' => (float)$row['line_total_dop'],
             ], $itemsQuery->fetchAll()),
             'history' => $historyQuery->fetchAll(),
@@ -1166,19 +1244,30 @@ function table_client_orders(string $slug, string $publicId): never {
 function table_routes(string $path, string $method): void {
     // El equipo necesita los restaurantes con menú, sin acceso al panel completo.
     if ($path === '/api/staff/pages' && $method === 'GET') {
-        require_staff();
-        $query = db()->query("SELECT id, title, slug, page_type FROM digital_pages WHERE page_type = 'menu' ORDER BY title");
-        json_response(['items' => $query->fetchAll()]);
+        $admin = require_staff();
+        $scope = staff_page_scope($admin);
+        $sql = "SELECT id, title, slug, page_type FROM digital_pages WHERE page_type = 'menu'";
+        $params = [];
+        if ($scope !== null) {
+            if ($scope < 1) json_response(['items' => [], 'assigned_page_id' => null]);
+            $sql .= ' AND id = ?';
+            $params[] = $scope;
+        }
+        $sql .= ' ORDER BY title';
+        $query = db()->prepare($sql);
+        $query->execute($params);
+        json_response(['items' => $query->fetchAll(), 'assigned_page_id' => $admin['page_id']]);
     }
 
-    if (preg_match('#^/api/staff/tables(?:/(\d+)/session/close)?$#', $path, $match)) {
+    if (preg_match('#^/api/staff/tables(?:/(\d+)(/session/close)?)?$#', $path, $match)) {
         $admin = require_staff();
         if ($method === 'POST' && ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '') !== $admin['csrf']) {
             json_response(['message' => 'Token CSRF inválido'], 419);
         }
         try {
-            if (($match[1] ?? '') === '' && $method === 'GET') table_staff_tables();
-            if (($match[1] ?? '') !== '' && $method === 'POST') table_staff_close_table((int)$match[1], $admin);
+            if (($match[1] ?? '') === '' && $method === 'GET') table_staff_tables($admin);
+            if (($match[1] ?? '') !== '' && ($match[2] ?? '') === '' && $method === 'GET') table_staff_table_detail((int)$match[1], $admin);
+            if (($match[1] ?? '') !== '' && ($match[2] ?? '') === '/session/close' && $method === 'POST') table_staff_close_table((int)$match[1], $admin);
         } catch (Throwable $error) {
             json_response(['message' => 'No se pudo completar la operación de mesas'], 500);
         }
@@ -1231,6 +1320,7 @@ function table_routes(string $path, string $method): void {
         $requestId = isset($match[2]) && $match[2] !== '' ? (int)$match[2] : null;
         $requestAction = $match[3] ?? null;
         try {
+            require_staff_page($admin, $requestsPageId);
             table_page_or_404(db(), $requestsPageId);
             if ($requestId === null && $method === 'GET') table_admin_requests_list($requestsPageId);
             if ($requestId !== null && $requestAction === null && $method === 'GET') {
@@ -1252,6 +1342,7 @@ function table_routes(string $path, string $method): void {
         $orderId = isset($match[2]) && $match[2] !== '' ? (int)$match[2] : null;
         $orderAction = $match[3] ?? null;
         try {
+            require_staff_page($admin, $ordersPageId);
             table_page_or_404(db(), $ordersPageId);
             if ($orderId === null && $method === 'GET') table_admin_orders_list($ordersPageId);
             if ($orderId !== null && $orderAction === null && $method === 'GET') {

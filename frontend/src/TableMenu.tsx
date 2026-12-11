@@ -10,8 +10,10 @@ import {
   Plus,
   DoorOpen,
   Receipt,
+  Search,
   ShieldCheck,
   ShoppingBag,
+  StickyNote,
   Trash2,
   Users,
   UtensilsCrossed,
@@ -120,7 +122,12 @@ type Order = {
   notes: string | null;
   created_at: string;
   cancel_reason?: string | null;
-  items?: { name: string; quantity: number; line_total_dop: number }[];
+  items?: {
+    name: string;
+    quantity: number;
+    notes?: string | null;
+    line_total_dop: number;
+  }[];
   history?: { status: string; created_at: string }[];
 };
 
@@ -235,6 +242,10 @@ export default function TableMenu({
   const [billError, setBillError] = useState("");
   const [requestError, setRequestError] = useState("");
   const [requestBusy, setRequestBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [noteLineId, setNoteLineId] = useState<number | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -484,6 +495,29 @@ export default function TableMenu({
     }
   };
 
+  const saveNote = async (line: CartLine, notes: string) => {
+    setNoteBusy(true);
+    setCartError("");
+    try {
+      const result = await call<{ cart: Cart }>(
+        `${base}/cart/items/${line.id}`,
+        { method: "PATCH", body: JSON.stringify({ notes }) },
+        readToken(storageKey),
+      );
+      setCarts((current) =>
+        current ? { ...current, [cartMode]: result.cart } : current,
+      );
+      setNoteLineId(null);
+      setNoteDraft("");
+    } catch (reason) {
+      setCartError(
+        reason instanceof Error ? reason.message : "No se pudo guardar la nota",
+      );
+    } finally {
+      setNoteBusy(false);
+    }
+  };
+
   const submitCart = async () => {
     const cart = carts?.[cartMode];
     if (!cart || cart.items.length === 0) return;
@@ -613,6 +647,21 @@ export default function TableMenu({
   const participants = session?.participants || [];
   const activeCart = carts?.[cartMode];
   const savedCount = activeCart?.count || 0;
+  const needle = query.trim().toLowerCase();
+  const matches = (text: string | null | undefined) =>
+    (text || "").toLowerCase().includes(needle);
+  const menuCategories = page.categories
+    .map((category) => ({
+      ...category,
+      items: !needle
+        ? category.items
+        : matches(category.name)
+          ? category.items
+          : category.items.filter(
+              (item) => matches(item.name) || matches(item.description),
+            ),
+    }))
+    .filter((category) => category.items.length > 0);
 
   return (
     <div className="tm-page">
@@ -804,11 +853,16 @@ export default function TableMenu({
                       · {orderTime(order.created_at)} ·{" "}
                       {money(order.total_dop)}
                     </p>
-                    <p className="tm-order-items">
-                      {(order.items || [])
-                        .map((item) => `${item.quantity} × ${item.name}`)
-                        .join(" · ")}
-                    </p>
+                    <ul className="tm-order-items">
+                      {(order.items || []).map((item, index) => (
+                        <li key={index}>
+                          <span>
+                            {item.quantity} × {item.name}
+                          </span>
+                          {item.notes && <small>{item.notes}</small>}
+                        </li>
+                      ))}
+                    </ul>
                     {order.status === "cancelled" ? (
                       <p className="tm-order-cancel">
                         Cancelado
@@ -1011,8 +1065,56 @@ export default function TableMenu({
           {page.categories.length === 0 && (
             <p className="tm-empty">El menú todavía no tiene productos.</p>
           )}
-          {page.categories.map((category) => (
-            <section className="tm-section" key={category.id}>
+          {page.categories.length > 0 && (
+            <div className="tm-menu-tools">
+              <label className="tm-search">
+                <Search size={15} />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Buscar en el menú"
+                  aria-label="Buscar en el menú"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Limpiar búsqueda"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </label>
+              {!needle && (
+                <div className="tm-cats" role="group" aria-label="Categorías">
+                  {page.categories.map((category) => (
+                    <button
+                      type="button"
+                      key={category.id}
+                      onClick={() =>
+                        document
+                          .getElementById(`tm-cat-${category.id}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                      }
+                    >
+                      {category.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {needle && menuCategories.length === 0 && (
+            <p className="tm-empty">
+              No encontramos platos con “{query.trim()}”. Prueba otra palabra.
+            </p>
+          )}
+          {menuCategories.map((category) => (
+            <section
+              className="tm-section"
+              id={`tm-cat-${category.id}`}
+              key={category.id}
+            >
               <h2>{category.name}</h2>
               <ul>
                 {category.items.map((item) => (
@@ -1105,6 +1207,8 @@ export default function TableMenu({
                 onClick={() => {
                   setCartMode("individual");
                   setCartError("");
+                  setNoteLineId(null);
+                  setNoteDraft("");
                 }}
               >
                 Mi carrito
@@ -1117,6 +1221,8 @@ export default function TableMenu({
                 onClick={() => {
                   setCartMode("shared");
                   setCartError("");
+                  setNoteLineId(null);
+                  setNoteDraft("");
                 }}
               >
                 Compartido de la mesa
@@ -1148,6 +1254,58 @@ export default function TableMenu({
                           Este producto ya no está disponible. Quítalo para
                           enviar el pedido.
                         </small>
+                      )}
+                      {noteLineId === line.id ? (
+                        <div className="tm-line-note">
+                          <textarea
+                            value={noteDraft}
+                            onChange={(event) =>
+                              setNoteDraft(event.target.value)
+                            }
+                            maxLength={255}
+                            rows={2}
+                            autoFocus
+                            placeholder="Ej. Sin cebolla, bien cocido"
+                            aria-label={`Nota para ${line.name}`}
+                          />
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNoteLineId(null);
+                                setNoteDraft("");
+                              }}
+                              disabled={noteBusy}
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void saveNote(line, noteDraft)}
+                              disabled={noteBusy}
+                            >
+                              {noteBusy ? "Guardando…" : "Guardar nota"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          {line.notes && (
+                            <small className="tm-line-note-text">
+                              <StickyNote size={10} /> {line.notes}
+                            </small>
+                          )}
+                          <button
+                            type="button"
+                            className="tm-line-note-open"
+                            onClick={() => {
+                              setNoteLineId(line.id);
+                              setNoteDraft(line.notes || "");
+                            }}
+                          >
+                            {line.notes ? "Editar nota" : "Agregar nota"}
+                          </button>
+                        </>
                       )}
                     </div>
                     <div className="tm-qty">

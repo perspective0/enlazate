@@ -1,5 +1,12 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Armchair, Bell, ClipboardList, LogOut, ShieldCheck } from "lucide-react";
+import {
+  Armchair,
+  Bell,
+  ClipboardList,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import TableOrders from "./TableOrders";
 import StaffRequests from "./StaffRequests";
 import StaffTables from "./StaffTables";
@@ -38,6 +45,12 @@ export default function StaffApp({ api }: { api: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"orders" | "requests" | "tables">("orders");
+  const [pagesState, setPagesState] = useState<{
+    assigned: number | null;
+    count: number;
+  } | null>(null);
+  const [pagesError, setPagesError] = useState("");
+  const [pagesAttempt, setPagesAttempt] = useState(0);
 
   useEffect(() => {
     request<Session>(api, "/api/auth/me")
@@ -45,6 +58,39 @@ export default function StaffApp({ api }: { api: string }) {
       .catch(() => setSession({ authenticated: false }))
       .finally(() => setLoading(false));
   }, [api]);
+
+  useEffect(() => {
+    if (!session?.authenticated) {
+      setPagesState(null);
+      setPagesError("");
+      return;
+    }
+    let active = true;
+    setPagesState(null);
+    setPagesError("");
+    request<{ items: unknown[]; assigned_page_id: number | null }>(
+      api,
+      "/api/staff/pages",
+    )
+      .then((data) => {
+        if (!active) return;
+        setPagesState({
+          assigned: data.assigned_page_id ?? null,
+          count: (data.items || []).length,
+        });
+      })
+      .catch((reason) => {
+        if (!active) return;
+        setPagesError(
+          reason instanceof Error
+            ? reason.message
+            : "No se pudo cargar tu restaurante",
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, session?.authenticated, pagesAttempt]);
 
   const login = async (event: FormEvent) => {
     event.preventDefault();
@@ -80,7 +126,7 @@ export default function StaffApp({ api }: { api: string }) {
           <p className="eyebrow">ACCESO DEL EQUIPO</p>
           <h1>Pedidos de mesa</h1>
           <p className="muted">
-            Entra con el correo y la contraseña que te dio el propietario.
+            Entra con el correo y la contraseña que te dio el desarrollador.
           </p>
           {error && (
             <div className="alert" role="alert">
@@ -115,7 +161,64 @@ export default function StaffApp({ api }: { api: string }) {
             </button>
           </form>
           <a className="staff-owner-link" href="/admin">
-            Soy el propietario
+            Soy el desarrollador
+          </a>
+        </div>
+      </div>
+    );
+
+  const isStaff = session.admin?.role === "staff";
+
+  if (isStaff && pagesError && pagesState === null)
+    return (
+      <div className="staff-login">
+        <div className="staff-login-card">
+          <p className="eyebrow">ACCESO DEL EQUIPO</p>
+          <h1>No se pudo cargar tu restaurante</h1>
+          <p className="muted">
+            No pudimos consultar tu restaurante. Revisa la conexión y
+            reintenta.
+          </p>
+          <div className="alert" role="alert">
+            {pagesError}
+          </div>
+          <button
+            type="button"
+            className="button full"
+            onClick={() => setPagesAttempt((current) => current + 1)}
+          >
+            <RefreshCw size={15} /> Reintentar
+          </button>
+          <button
+            type="button"
+            className="staff-owner-link staff-logout-link"
+            onClick={logout}
+          >
+            Salir
+          </button>
+        </div>
+      </div>
+    );
+
+  if (isStaff && pagesState === null)
+    return <div className="staff-loading">Cargando tu restaurante…</div>;
+
+  if (isStaff && pagesState && pagesState.count === 0)
+    return (
+      <div className="staff-login">
+        <div className="staff-login-card">
+          <p className="eyebrow">ACCESO DEL EQUIPO</p>
+          <h1>Falta tu restaurante</h1>
+          <p className="muted">
+            {pagesState.assigned === null
+              ? "Tu acceso todavía no tiene un restaurante asignado. Pide al desarrollador que te asigne uno para ver pedidos, solicitudes y mesas."
+              : "El restaurante asignado a tu acceso no tiene un menú disponible. Pide al desarrollador que lo revise."}
+          </p>
+          <button type="button" className="button full" onClick={logout}>
+            <LogOut size={15} /> Salir
+          </button>
+          <a className="staff-owner-link" href="/admin">
+            Soy el desarrollador
           </a>
         </div>
       </div>

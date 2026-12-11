@@ -44,7 +44,25 @@ function admin_role(): string { if (empty($_SESSION['admin_id'])) return ''; try
 // El propietario administra todo el panel.
 function require_admin(): array { if (empty($_SESSION['admin_id'])) json_response(['message'=>'Autenticación requerida'],401); if (admin_role()!=='owner') json_response(['message'=>'Esta sección es solo para el propietario'],403); $s=$_SESSION['csrf'] ??= bin2hex(random_bytes(24)); return ['id'=>(int)$_SESSION['admin_id'],'csrf'=>$s,'role'=>'owner']; }
 // El equipo atiende pedidos; el propietario también puede.
-function require_staff(): array { if (empty($_SESSION['admin_id'])) json_response(['message'=>'Autenticación requerida'],401); $role=admin_role(); if (!in_array($role,['owner','staff'],true)) json_response(['message'=>'No tienes permiso para esta sección'],403); $s=$_SESSION['csrf'] ??= bin2hex(random_bytes(24)); return ['id'=>(int)$_SESSION['admin_id'],'csrf'=>$s,'role'=>$role]; }
+function require_staff(): array {
+    if (empty($_SESSION['admin_id'])) json_response(['message'=>'Autenticación requerida'],401);
+    $role=admin_role();
+    if (!in_array($role,['owner','staff'],true)) json_response(['message'=>'No tienes permiso para esta sección'],403);
+    $s=$_SESSION['csrf'] ??= bin2hex(random_bytes(24));
+    $pageId=null;
+    try { $q=db()->prepare('SELECT page_id FROM admins WHERE id=? LIMIT 1'); $q->execute([(int)$_SESSION['admin_id']]); $value=$q->fetchColumn(); $pageId=$value!==false&&$value!==null?(int)$value:null; } catch (Throwable $e) { $pageId=null; }
+    return ['id'=>(int)$_SESSION['admin_id'],'csrf'=>$s,'role'=>$role,'page_id'=>$pageId];
+}
+// El equipo solo puede ver el restaurante que tiene asignado. El propietario
+// (desarrollador) puede ver todos. Un acceso sin restaurante no ve ninguno.
+function staff_page_scope(array $admin): ?int {
+    if ($admin['role'] === 'owner') return null;
+    return $admin['page_id'] !== null ? (int)$admin['page_id'] : -1;
+}
+function require_staff_page(array $admin, int $pageId): void {
+    $scope = staff_page_scope($admin);
+    if ($scope !== null && $scope !== $pageId) json_response(['message' => 'No tienes acceso a este restaurante'], 403);
+}
 function valid_destination(mixed $value): string { $url=trim((string)$value); if ($url==='' || strlen($url)>2048 || !filter_var($url,FILTER_VALIDATE_URL)) json_response(['message'=>'El destino no es una URL válida'],422); $scheme=strtolower((string)parse_url($url,PHP_URL_SCHEME)); if (!in_array($scheme,['http','https'],true)) json_response(['message'=>'Solo se permiten destinos HTTP o HTTPS'],422); if (preg_match('/[\x00-\x1F\x7F]/',$url) || preg_match('/^(javascript|data|vbscript):/i',$url)) json_response(['message'=>'Destino no permitido'],422); return $url; }
 function public_qr_url(string $publicId): string { $base=rtrim(getenv('QR_BASE_URL') ?: ((getenv('APP_URL') ?: 'http://localhost:8080').'/r'),'/'); return $base.'/'.$publicId; }
 function new_public_id(PDO $pdo): string { do { $id=strtoupper(substr(bin2hex(random_bytes(8)),0,12)); $q=$pdo->prepare('SELECT 1 FROM qr_codes WHERE public_id=?'); $q->execute([$id]); } while ($q->fetchColumn()); return $id; }

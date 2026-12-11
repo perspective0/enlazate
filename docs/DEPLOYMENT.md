@@ -5,7 +5,15 @@
 3. Configurar `api.enlazate.com.do` hacia `backend/public` mediante PHP-FPM.
 4. Ejecutar `composer install --no-dev --optimize-autoloader` en `backend`.
 5. Crear `.env` fuera de Git con credenciales de base de datos y dominios reales.
-6. Ejecutar las migraciones SQL en orden.
+6. Ejecutar las migraciones SQL en orden, de `001_initial.sql` a `011_staff_page_scope.sql`. En una base nueva:
+   ```bash
+   for f in database/migrations/*.sql; do mysql -u root -p enlazate < "$f"; done
+   ```
+   En una base existente aplica solo las pendientes antes de desplegar el código nuevo, por ejemplo:
+   ```bash
+   mysql -u root -p enlazate < database/migrations/011_staff_page_scope.sql
+   ```
+   La migración 011 agrega `admins.page_id`. Después de aplicarla, asigna un restaurante a cada acceso del equipo en `/admin/team`; hasta entonces ese acceso verá “Falta tu restaurante” en `/staff`.
 7. Crear el primer administrador usando `backend/bin/hash-password.php`.
 8. Configurar HTTPS con Let's Encrypt y activar cookies Secure.
 9. Otorgar al proceso PHP escritura únicamente en `storage/uploads` y `storage/rate`.

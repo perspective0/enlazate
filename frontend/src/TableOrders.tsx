@@ -359,24 +359,31 @@ export default function TableOrders({
           </p>
         </div>
         <div className="to-head-actions">
-          <label className="to-page-select">
-            Restaurante
-            <select
-              value={pageId ?? ""}
-              onChange={(event) => {
-                setPageId(Number(event.target.value));
-                setExpanded(null);
-                setDetails({});
-                setCancelId(null);
-              }}
-            >
-              {pages.map((page) => (
-                <option key={page.id} value={page.id}>
-                  {page.title}
-                </option>
-              ))}
-            </select>
-          </label>
+          {pages.length > 1 ? (
+            <label className="to-page-select">
+              Restaurante
+              <select
+                value={pageId ?? ""}
+                onChange={(event) => {
+                  setPageId(Number(event.target.value));
+                  setExpanded(null);
+                  setDetails({});
+                  setCancelId(null);
+                }}
+              >
+                {pages.map((page) => (
+                  <option key={page.id} value={page.id}>
+                    {page.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span className="to-fixed-page">
+              <UtensilsCrossed size={13} />
+              {pages[0]?.title || "Sin restaurante asignado"}
+            </span>
+          )}
           <button
             type="button"
             className="icon-button"

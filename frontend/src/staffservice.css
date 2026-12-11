@@ -55,6 +55,19 @@
   letter-spacing: 0;
 }
 
+.staff-fixed-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid #d5dce2;
+  border-radius: 6px;
+  background: #fff;
+  color: #0c233f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .staff-chips {
   display: flex;
   flex-wrap: wrap;
@@ -345,11 +358,241 @@
   font-size: 10.5px;
 }
 
-.st-close {
-  justify-content: center;
+.st-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 4px;
+}
+
+.st-card-actions .button {
+  flex: 1;
+  justify-content: center;
   padding: 8px 10px;
   font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.st-close {
+  justify-content: center;
+  margin-top: 0;
+  padding: 8px 10px;
+  font-size: 11.5px;
+}
+
+.st-card.expanded {
+  grid-column: 1 / -1;
+}
+
+.st-detail {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #e3ebf1;
+}
+
+.st-detail-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: #63788c;
+}
+
+.st-detail-session small {
+  font-size: 10px;
+  font-style: italic;
+}
+
+.st-detail-block h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #51606d;
+}
+
+.st-detail-empty {
+  margin: 0;
+  font-size: 11.5px;
+  color: #63788c;
+}
+
+.st-people,
+.st-orders,
+.st-requests,
+.st-bill-people {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.st-people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #f7fafb;
+  font-size: 12px;
+}
+
+.st-people small {
+  font-size: 10.5px;
+  color: #63788c;
+}
+
+.st-orders li,
+.st-requests li {
+  padding: 8px 10px;
+  border: 1px solid #e3ebf1;
+  border-radius: 7px;
+}
+
+.st-order-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.st-order-status {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef2f5;
+  color: #51606d;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.st-order-status.pending {
+  background: #fdf3e2;
+  color: #9a6a12;
+}
+
+.st-order-status.accepted {
+  background: #e8f1fb;
+  color: #1f5f9e;
+}
+
+.st-order-status.preparing {
+  background: #f1ecfb;
+  color: #5b3fa0;
+}
+
+.st-order-status.ready {
+  background: #eaf7f6;
+  color: #0f7b77;
+}
+
+.st-orders p,
+.st-requests p {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  color: #63788c;
+}
+
+.st-order-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-style: italic;
+  color: #51606d;
+}
+
+.st-order-total {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.st-request-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.st-request-type.assistance {
+  color: #0f7b77;
+}
+
+.st-request-type.bill {
+  color: #1f5f9e;
+}
+
+.st-request-type.close {
+  color: #a02a1e;
+}
+
+.st-bill-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #0c233f;
+  color: #fff;
+  font-size: 12px;
+}
+
+.st-bill-total strong {
+  font-size: 16px;
+}
+
+.st-bill-shared {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #63788c;
+}
+
+.st-bill-people {
+  margin-top: 6px;
+}
+
+.st-bill-people li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 2px;
+  border-bottom: 1px dashed #e3ebf1;
+  font-size: 11.5px;
+}
+
+.st-bill-people li:last-child {
+  border-bottom: 0;
+}
+
+.st-bill-people span {
+  flex: 1;
+}
+
+.st-bill-people small {
+  font-size: 10px;
+  color: #63788c;
+}
+
+.st-bill-note {
+  margin: 6px 0 0;
+  font-size: 10px;
+  font-style: italic;
+  color: #63788c;
 }
 
 @media (max-width: 640px) {

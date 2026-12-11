@@ -125,6 +125,13 @@
   height: 16px;
 }
 
+.team-form-hint {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #63788c;
+}
+
 .team-form-actions {
   display: flex;
   justify-content: flex-end;

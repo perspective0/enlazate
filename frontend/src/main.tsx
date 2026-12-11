@@ -429,8 +429,8 @@ function App() {
     ) : session?.authenticated ? (
       <div className="login-page">
         <div className="login-card">
-          <p className="eyebrow">ACCESO DEL PROPIETARIO</p>
-          <h2>Este panel es del propietario</h2>
+          <p className="eyebrow">ACCESO DEL DESARROLLADOR</p>
+          <h2>Este panel es del desarrollador</h2>
           <p className="muted">
             Tu acceso es del equipo. Atiende los pedidos en el panel del
             equipo.

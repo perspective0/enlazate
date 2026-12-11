@@ -174,19 +174,26 @@ export default function StaffRequests({
           </p>
         </div>
         <div className="staff-section-actions">
-          <label className="staff-page-select">
-            Restaurante
-            <select
-              value={pageId ?? ""}
-              onChange={(event) => setPageId(Number(event.target.value))}
-            >
-              {pages.map((page) => (
-                <option key={page.id} value={page.id}>
-                  {page.title}
-                </option>
-              ))}
-            </select>
-          </label>
+          {pages.length > 1 ? (
+            <label className="staff-page-select">
+              Restaurante
+              <select
+                value={pageId ?? ""}
+                onChange={(event) => setPageId(Number(event.target.value))}
+              >
+                {pages.map((page) => (
+                  <option key={page.id} value={page.id}>
+                    {page.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span className="staff-fixed-page">
+              <UtensilsCrossed size={13} />
+              {pages[0]?.title || "Sin restaurante asignado"}
+            </span>
+          )}
           <button
             type="button"
             className="icon-button"

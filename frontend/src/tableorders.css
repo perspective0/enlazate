@@ -42,6 +42,19 @@
   color: #63788c;
 }
 
+.to-fixed-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid #d5dce2;
+  border-radius: 6px;
+  background: #fff;
+  color: #0c233f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .to-page-select select,
 .to-select select {
   padding: 9px 10px;

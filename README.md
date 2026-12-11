@@ -16,7 +16,11 @@ Fases 1–8 implementadas: núcleo QR, catálogo, pedidos, páginas digitales, p
 ## Desarrollo
 
 1. Copia `.env.example` a `.env` para la API y `frontend/.env.example` a `frontend/.env`.
-2. Ejecuta `database/migrations/001_initial.sql`, `002_commerce.sql`, `003_digital_pages.sql` y `004_production_design.sql` en MySQL/MariaDB.
+2. Ejecuta en orden las migraciones de `database/migrations/`, de `001_initial.sql` a `011_staff_page_scope.sql`, en MySQL/MariaDB:
+   ```bash
+   for f in database/migrations/*.sql; do mysql -u root -p enlazate < "$f"; done
+   ```
+   El orden y el detalle de cada archivo están en `docs/INSTALL.md`.
 3. Desde `frontend/`, ejecuta `npm install` y `npm run dev`.
 4. Sirve `backend/public` con Apache/Nginx o usa `php -S localhost:8080 -t backend/public`.
 5. Configura `VITE_API_URL` apuntando a la API.
