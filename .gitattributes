@@ -1,0 +1,4 @@
+# Los archivos que se usan dentro del contenedor deben quedar con LF.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
