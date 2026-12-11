@@ -1,4 +1,5 @@
-# API y enlaces cortos van a PHP; el resto es la aplicación React.
+# La API y los enlaces cortos van a PHP. El frontend se publica en Netlify.
+# Cualquier otra ruta termina en index.php, que responde 404 en JSON.
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /
@@ -11,5 +12,5 @@
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
 
-    RewriteRule ^ index.html [L]
+    RewriteRule ^ index.php [L]
 </IfModule>

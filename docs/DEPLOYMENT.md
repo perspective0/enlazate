@@ -26,7 +26,7 @@ En Railway, mantener `backend` como directorio raíz del servicio PHP. `backend/
 
 ## Render + TiDB Cloud
 
-Todo va en un solo servicio web de Render, con Docker. El mismo contenedor sirve la API PHP y el frontend compilado, así que no necesitas dominio aparte para la API.
+Render aloja solo el backend, con Docker: la API PHP, los enlaces cortos `/r/` y las imágenes de `/uploads`. El frontend se publica en Netlify y su proxy `/api/*` apunta a Render. El contenedor no compila ni copia el frontend.
 
 1. Crea una instancia **TiDB Cloud Starter** (la llamada antes Serverless). Anota el host, el puerto `4000`, el usuario con prefijo, la contraseña y el nombre de la base.
 2. Crea la base en TiDB y aplica las migraciones en orden desde tu máquina:
@@ -37,7 +37,8 @@ Todo va en un solo servicio web de Render, con Docker. El mismo contenedor sirve
 3. En Render, crea un **Blueprint** desde este repositorio. Toma `render.yaml` y el `Dockerfile`. Si prefieres hacerlo a mano, elige tipo **Web Service**, runtime **Docker**, plan **Free**, y salud en `/api/health`.
 4. Define las variables:
    - `APP_ENV=production`
-   - `APP_URL` y `FRONTEND_ORIGIN`: la URL pública del servicio, por ejemplo `https://enlazate.onrender.com`.
+   - `APP_URL=https://enlazate.onrender.com`: es la base de `/uploads` y de los enlaces `/r/`. Debe ser la URL de Render.
+   - `FRONTEND_ORIGIN=https://enlazate.netlify.app`: el dominio de Netlify. Permite CORS y las llamadas directas a la API.
    - `DB_HOST`, `DB_PORT=4000`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`.
    - `DB_SSL=true`. TiDB Cloud exige TLS; el contenedor ya trae el certificado del sistema.
    - `SESSION_DRIVER=db` para que un reinicio no cierre la sesión del equipo.
@@ -65,4 +66,4 @@ TiDB es compatible con MySQL. Estas diferencias ya están resueltas en las migra
     --ignore-table=enlazate.php_sessions enlazate > datos.sql
   ```
 
-En Netlify, publicar `frontend/dist`. El archivo `frontend/public/_redirects` conserva el proxy `/api/*` hacia Railway y reescribe las rutas de la aplicación a `index.html` para que URLs como `/admin` funcionen al abrirlas directamente.
+En Netlify: base directory `frontend`, build `npm run build`, publish `frontend/dist`. No definas `VITE_API_URL`. El archivo `frontend/public/_redirects` reenvía `/api/*` a `https://enlazate.onrender.com/api/:splat` y reescribe las rutas a `index.html`, así que `/admin` y `/staff` funcionan al abrirlas directamente. Como el navegador ve un solo dominio, la cookie de sesión (`SameSite=Strict`) se envía sin problema.

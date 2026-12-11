@@ -1,11 +1,4 @@
-# ENLÁZATE en un solo contenedor: PHP + Apache sirve la API y el frontend compilado.
-
-FROM node:22-bookworm-slim AS frontend
-WORKDIR /app/frontend
-COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm install --no-audit --no-fund
-COPY frontend/ ./
-RUN npm run build
+# ENLÁZATE: PHP + Apache sirve solo la API y /uploads. El frontend vive en Netlify.
 
 FROM composer:2 AS vendor
 WORKDIR /app/backend
@@ -30,7 +23,6 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
 WORKDIR /var/www/html
 COPY backend/ /var/www/html/
 COPY --from=vendor /app/backend/vendor /var/www/html/vendor
-COPY --from=frontend /app/frontend/dist/ /var/www/html/public/
 
 COPY docker/uploads.conf /etc/apache2/conf-available/uploads.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
