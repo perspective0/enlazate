@@ -142,12 +142,16 @@ function orderTime(value: string) {
 export default function TableOrders({
   api,
   csrf,
+  pages,
+  pageId,
+  onPageChange,
 }: {
   api: string;
   csrf?: string;
+  pages: PageOption[];
+  pageId: number | null;
+  onPageChange: (id: number) => void;
 }) {
-  const [pages, setPages] = useState<PageOption[]>([]);
-  const [pageId, setPageId] = useState<number | null>(null);
   const [items, setItems] = useState<Order[]>([]);
   const [counts, setCounts] = useState<Counts>({});
   const [tables, setTables] = useState<TableOption[]>([]);
@@ -171,22 +175,8 @@ export default function TableOrders({
   }, [query]);
 
   useEffect(() => {
-    request<{ items: PageOption[] }>(api, "/api/staff/pages")
-      .then((data) => {
-        const menuPages = data.items || [];
-        setPages(menuPages);
-        setPageId((current) => current ?? menuPages[0]?.id ?? null);
-        if (menuPages.length === 0) setLoading(false);
-      })
-      .catch((reason) => {
-        setError(
-          reason instanceof Error
-            ? reason.message
-            : "No se pudieron cargar los restaurantes",
-        );
-        setLoading(false);
-      });
-  }, [api]);
+    if (pages.length === 0) setLoading(false);
+  }, [pages.length]);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -326,7 +316,7 @@ export default function TableOrders({
 
   const activeCount = useMemo(() => counts.active || 0, [counts]);
 
-  if (!loading && pages.length === 0)
+  if (pages.length === 0)
     return (
       <section className="to-admin">
         <div className="to-head">
@@ -365,7 +355,7 @@ export default function TableOrders({
               <select
                 value={pageId ?? ""}
                 onChange={(event) => {
-                  setPageId(Number(event.target.value));
+                  onPageChange(Number(event.target.value));
                   setExpanded(null);
                   setDetails({});
                   setCancelId(null);

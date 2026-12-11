@@ -127,12 +127,16 @@ function money(value: number) {
 export default function StaffTables({
   api,
   csrf,
+  pages,
+  pageId,
+  onPageChange,
 }: {
   api: string;
   csrf?: string;
+  pages: PageOption[];
+  pageId: number | null;
+  onPageChange: (id: number) => void;
 }) {
-  const [pages, setPages] = useState<PageOption[]>([]);
-  const [pageId, setPageId] = useState<number | null>(null);
   const [items, setItems] = useState<StaffTable[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -144,21 +148,8 @@ export default function StaffTables({
   const [detailError, setDetailError] = useState("");
 
   useEffect(() => {
-    request<{ items: PageOption[] }>(api, "/api/staff/pages")
-      .then((data) => {
-        setPages(data.items || []);
-        setPageId((current) => current ?? data.items?.[0]?.id ?? null);
-        if (!data.items?.length) setLoading(false);
-      })
-      .catch((reason) => {
-        setError(
-          reason instanceof Error
-            ? reason.message
-            : "No se pudieron cargar los restaurantes",
-        );
-        setLoading(false);
-      });
-  }, [api]);
+    if (pages.length === 0) setLoading(false);
+  }, [pages.length]);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -471,7 +462,7 @@ export default function StaffTables({
               <select
                 value={pageId ?? ""}
                 onChange={(event) => {
-                  setPageId(Number(event.target.value));
+                  onPageChange(Number(event.target.value));
                   setExpanded(null);
                   setDetails({});
                   setDetailError("");

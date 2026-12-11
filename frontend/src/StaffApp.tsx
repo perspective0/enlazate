@@ -37,6 +37,8 @@ async function request<T>(
   return data as T;
 }
 
+type PageOption = { id: number; title: string; slug: string; page_type: string };
+
 export default function StaffApp({ api }: { api: string }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,8 +49,9 @@ export default function StaffApp({ api }: { api: string }) {
   const [tab, setTab] = useState<"orders" | "requests" | "tables">("orders");
   const [pagesState, setPagesState] = useState<{
     assigned: number | null;
-    count: number;
+    items: PageOption[];
   } | null>(null);
+  const [pageId, setPageId] = useState<number | null>(null);
   const [pagesError, setPagesError] = useState("");
   const [pagesAttempt, setPagesAttempt] = useState(0);
 
@@ -68,16 +71,18 @@ export default function StaffApp({ api }: { api: string }) {
     let active = true;
     setPagesState(null);
     setPagesError("");
-    request<{ items: unknown[]; assigned_page_id: number | null }>(
+    request<{ items: PageOption[]; assigned_page_id: number | null }>(
       api,
       "/api/staff/pages",
     )
       .then((data) => {
         if (!active) return;
+        const items = data.items || [];
         setPagesState({
           assigned: data.assigned_page_id ?? null,
-          count: (data.items || []).length,
+          items,
         });
+        setPageId((current) => current ?? items[0]?.id ?? null);
       })
       .catch((reason) => {
         if (!active) return;
@@ -169,15 +174,20 @@ export default function StaffApp({ api }: { api: string }) {
 
   const isStaff = session.admin?.role === "staff";
 
-  if (isStaff && pagesError && pagesState === null)
+  if (pagesError && pagesState === null)
     return (
       <div className="staff-login">
         <div className="staff-login-card">
           <p className="eyebrow">ACCESO DEL EQUIPO</p>
-          <h1>No se pudo cargar tu restaurante</h1>
+          <h1>
+            {isStaff
+              ? "No se pudo cargar tu restaurante"
+              : "No se pudo cargar la lista de restaurantes"}
+          </h1>
           <p className="muted">
-            No pudimos consultar tu restaurante. Revisa la conexión y
-            reintenta.
+            {isStaff
+              ? "No pudimos consultar tu restaurante. Revisa la conexión y reintenta."
+              : "No pudimos consultar los restaurantes. Revisa la conexión y reintenta."}
           </p>
           <div className="alert" role="alert">
             {pagesError}
@@ -200,10 +210,14 @@ export default function StaffApp({ api }: { api: string }) {
       </div>
     );
 
-  if (isStaff && pagesState === null)
-    return <div className="staff-loading">Cargando tu restaurante…</div>;
+  if (pagesState === null)
+    return (
+      <div className="staff-loading">
+        {isStaff ? "Cargando tu restaurante…" : "Cargando restaurantes…"}
+      </div>
+    );
 
-  if (isStaff && pagesState && pagesState.count === 0)
+  if (isStaff && pagesState && pagesState.items.length === 0)
     return (
       <div className="staff-login">
         <div className="staff-login-card">
@@ -267,11 +281,33 @@ export default function StaffApp({ api }: { api: string }) {
         </button>
       </nav>
       <main className="staff-main">
-        {tab === "orders" && <TableOrders api={api} csrf={session.csrf} />}
-        {tab === "requests" && (
-          <StaffRequests api={api} csrf={session.csrf} />
+        {tab === "orders" && (
+          <TableOrders
+            api={api}
+            csrf={session.csrf}
+            pages={pagesState?.items || []}
+            pageId={pageId}
+            onPageChange={setPageId}
+          />
         )}
-        {tab === "tables" && <StaffTables api={api} csrf={session.csrf} />}
+        {tab === "requests" && (
+          <StaffRequests
+            api={api}
+            csrf={session.csrf}
+            pages={pagesState?.items || []}
+            pageId={pageId}
+            onPageChange={setPageId}
+          />
+        )}
+        {tab === "tables" && (
+          <StaffTables
+            api={api}
+            csrf={session.csrf}
+            pages={pagesState?.items || []}
+            pageId={pageId}
+            onPageChange={setPageId}
+          />
+        )}
       </main>
     </div>
   );
