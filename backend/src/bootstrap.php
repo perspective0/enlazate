@@ -12,6 +12,8 @@ $autoload = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARA
 if (is_readable($autoload)) require_once $autoload;
 $envFile = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.env';
 if (is_readable($envFile)) { foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) { $line=trim($line); if ($line==='' || str_starts_with($line,'#') || !str_contains($line,'=')) continue; [$key,$value]=explode('=',$line,2); $key=trim($key); $value=trim($value," \t\n\r\0\x0B\""); if (getenv($key)===false) putenv($key.'='.$value); } }
+// En producción los avisos van al log del servidor, no al cuerpo JSON.
+if ((getenv('APP_ENV') ?: 'local') === 'production') { ini_set('display_errors', '0'); ini_set('log_errors', '1'); }
 date_default_timezone_set(getenv('APP_TIMEZONE') ?: 'America/Santo_Domingo');
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');

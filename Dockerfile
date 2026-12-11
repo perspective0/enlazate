@@ -16,20 +16,20 @@ RUN apt-get update \
  && a2enmod rewrite headers \
  && rm -rf /var/lib/apt/lists/*
 
-ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/backend/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
  && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
 WORKDIR /var/www/html
-COPY backend/ /var/www/html/
-COPY --from=vendor /app/backend/vendor /var/www/html/vendor
+COPY backend/ /var/www/html/backend/
+COPY --from=vendor /app/backend/vendor /var/www/html/backend/vendor
 
 COPY docker/uploads.conf /etc/apache2/conf-available/uploads.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh \
  && a2enconf uploads \
- && mkdir -p /var/www/html/storage/uploads /var/www/html/storage/rate /var/www/html/uploads \
- && chown -R www-data:www-data /var/www/html/storage /var/www/html/uploads
+ && mkdir -p /var/www/html/storage/uploads /var/www/html/storage/rate /var/www/html/backend/uploads \
+ && chown -R www-data:www-data /var/www/html/storage /var/www/html/backend/uploads
 
 EXPOSE 8080
 CMD ["/usr/local/bin/entrypoint.sh"]
