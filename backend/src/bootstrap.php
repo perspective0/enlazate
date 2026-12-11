@@ -34,8 +34,23 @@ session_set_cookie_params([
     'httponly' => true,
     'samesite' => 'Strict'
 ]);
+if ((getenv('SESSION_DRIVER') ?: 'files') === 'db') require __DIR__ . DIRECTORY_SEPARATOR . 'session_db.php';
 session_start();
-function db(): PDO { static $pdo; if (!$pdo) { $pdo = new PDO(sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3306', getenv('DB_NAME') ?: 'enlazate'), getenv('DB_USER') ?: 'root', getenv('DB_PASSWORD') ?: '', [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]); } return $pdo; }
+function db(): PDO {
+    static $pdo;
+    if (!$pdo) {
+        $options = [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC];
+        // TiDB Cloud exige TLS en el punto de acceso público.
+        if (filter_var(getenv('DB_SSL') ?: '', FILTER_VALIDATE_BOOLEAN)) {
+            $ca = getenv('DB_SSL_CA') ?: '';
+            if ($ca === '' || !is_readable($ca)) $ca = ini_get('openssl.cafile') ?: '/etc/ssl/certs/ca-certificates.crt';
+            if (is_readable($ca)) $options[PDO::MYSQL_ATTR_SSL_CA] = $ca;
+            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+        }
+        $pdo = new PDO(sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3306', getenv('DB_NAME') ?: 'enlazate'), getenv('DB_USER') ?: 'root', getenv('DB_PASSWORD') ?: '', $options);
+    }
+    return $pdo;
+}
 function json_response(mixed $data, int $status=200): never { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES); exit; }
 function body(): array { $data=json_decode(file_get_contents('php://input'), true); return is_array($data) ? $data : []; }
 // Siempre se consulta la base: un acceso desactivado o con otro rol pierde su

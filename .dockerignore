@@ -1,0 +1,13 @@
+.git
+.env
+**/.env
+frontend/.env.local
+frontend/node_modules
+frontend/dist
+backend/vendor
+storage
+uploads
+tools
+*.exe
+*.log
+frontend/tsconfig.app.tsbuildinfo

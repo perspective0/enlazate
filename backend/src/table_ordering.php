@@ -104,6 +104,15 @@ function table_has_sessions(PDO $pdo, int $tableId): bool {
     return (int)$query->fetchColumn() > 0;
 }
 
+// TiDB no permite claves foráneas en tablas con columnas generadas
+// (table_sessions y table_carts). Antes de borrar una página se borra su
+// historial de servicio en orden, para no dejar filas huérfanas.
+function table_purge_page(PDO $pdo, int $pageId): void {
+    foreach (['table_requests', 'table_orders', 'table_carts', 'table_sessions', 'table_participants', 'restaurant_tables'] as $table) {
+        $pdo->prepare('DELETE FROM ' . $table . ' WHERE page_id = ?')->execute([$pageId]);
+    }
+}
+
 function table_qr_image(array $table, string $slug, string $format): never {
     if (!class_exists('Endroid\\QrCode\\Builder\\Builder')) json_response(['message' => 'Generador QR no instalado'], 503);
     $writer = $format === 'svg' ? new Endroid\QrCode\Writer\SvgWriter() : new Endroid\QrCode\Writer\PngWriter();

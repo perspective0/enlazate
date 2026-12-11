@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS restaurant_tables (
 
 -- Una sola sesión abierta por mesa: la columna generada vale NULL cuando la
 -- sesión está cerrada y el índice único lo impone en la base de datos.
+-- TiDB no acepta claves foráneas en una tabla con columnas generadas, así que
+-- esta tabla y table_carts no las llevan. El historial se limpia con
+-- table_purge_page() al eliminar una página.
 CREATE TABLE IF NOT EXISTS table_sessions (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   page_id BIGINT UNSIGNED NOT NULL,
@@ -34,9 +37,7 @@ CREATE TABLE IF NOT EXISTS table_sessions (
   UNIQUE KEY uniq_session_public (public_id),
   UNIQUE KEY uniq_open_session (open_table_id),
   INDEX idx_sessions_page (page_id, started_at),
-  FOREIGN KEY (page_id) REFERENCES digital_pages(id) ON DELETE CASCADE,
-  FOREIGN KEY (table_id) REFERENCES restaurant_tables(id) ON DELETE CASCADE,
-  FOREIGN KEY (closed_by) REFERENCES admins(id) ON DELETE SET NULL
+  INDEX idx_sessions_table (table_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS table_participants (
@@ -70,9 +71,8 @@ CREATE TABLE IF NOT EXISTS table_carts (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uniq_open_cart (session_id, open_key),
-  FOREIGN KEY (session_id) REFERENCES table_sessions(id) ON DELETE CASCADE,
-  FOREIGN KEY (page_id) REFERENCES digital_pages(id) ON DELETE CASCADE,
-  FOREIGN KEY (participant_id) REFERENCES table_participants(id) ON DELETE SET NULL
+  INDEX idx_carts_page (page_id),
+  INDEX idx_carts_participant (participant_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS table_cart_items (
