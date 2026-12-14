@@ -27,6 +27,9 @@ const cleanTag = (value?: string) =>
 
 export default function Store({ api }: { api: string }) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    "loading"
+  );
   const [cart, setCart] = useState<Record<number, number>>({});
   const [checkout, setCheckout] = useState(false);
   const [done, setDone] = useState("");
@@ -37,11 +40,25 @@ export default function Store({ api }: { api: string }) {
   const [filter, setFilter] = useState("Todas");
 
   useEffect(() => {
+    let cancelled = false;
+    setStatus("loading");
     fetch(`${api}/api/products`)
-      .then((r) => r.json())
-      .then((d) => setProducts(d.items || []))
-      .catch(() => {});
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("api"))))
+      .then((d) => {
+        if (cancelled) return;
+        setProducts(d.items || []);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [api]);
+
+  const unavailable =
+    status === "error" || (status === "ready" && products.length === 0);
 
   const total = useMemo(
     () =>
@@ -181,6 +198,28 @@ export default function Store({ api }: { api: string }) {
           </div>
         )}
 
+        {unavailable ? (
+          <div className="catalog-prep">
+            <span className="catalog-prep-icon">
+              <ShoppingBag size={22} />
+            </span>
+            <h2>Catálogo en preparación</h2>
+            <p>
+              Estamos cargando nuestras soluciones. Escríbenos por WhatsApp y
+              te contamos qué tenemos para tu negocio.
+            </p>
+            <a
+              className="button"
+              href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
+                "Hola ENLÁZATE, quiero información sobre sus soluciones."
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Escríbenos por WhatsApp <ArrowRight size={16} />
+            </a>
+          </div>
+        ) : (
         <div className="store-grid">
           {visible.length ? (
             visible.map((p) => {
@@ -238,6 +277,7 @@ export default function Store({ api }: { api: string }) {
             </div>
           )}
         </div>
+        )}
       </main>
 
       {checkout && (

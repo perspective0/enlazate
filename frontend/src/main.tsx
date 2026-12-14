@@ -20,6 +20,7 @@ import "./styles.css";
 import QrManager from "./QrManager";
 import Store from "./Store";
 import DigitalPage from "./DigitalPage";
+import NotFound from "./NotFound";
 import TableMenu from "./TableMenu";
 import Production from "./Production";
 import Analytics from "./Analytics";
@@ -466,7 +467,9 @@ function App() {
     ) : (
       <Login onLogin={setSession} />
     );
-  return <Marketing api={api} />;
+  const path = location.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/" || path === "/index.html") return <Marketing api={api} />;
+  return <NotFound />;
 }
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
