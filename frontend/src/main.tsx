@@ -390,6 +390,19 @@ function Admin({
     </div>
   );
 }
+function BootScreen() {
+  return (
+    <div className="boot" role="status" aria-live="polite">
+      <div className="boot-logo" aria-hidden="true">
+        <span className="boot-logo-glow" />
+      </div>
+      <p className="boot-brand">ENLÁZATE</p>
+      <p className="boot-tag">Tu negocio, más conectado.</p>
+      <div className="boot-bar" aria-hidden="true"><span /></div>
+      <span className="boot-sr">Cargando…</span>
+    </div>
+  );
+}
 function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -399,7 +412,7 @@ function App() {
       .catch(() => setSession({ authenticated: false }))
       .finally(() => setLoading(false));
   }, []);
-  if (loading) return <div className="loading">Cargando ENLÁZATE…</div>;
+  if (loading) return <BootScreen />;
   if (location.pathname === "/catalogo") return <Store api={api} />;
   const tableRoute = location.pathname.match(
     /^\/r\/([a-z0-9-]+)\/mesa\/([A-Za-z0-9]{10})\/?$/,
