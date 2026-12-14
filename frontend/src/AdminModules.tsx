@@ -1,5 +1,5 @@
 import {FormEvent,useEffect,useState} from 'react';
-import {ArrowUpRight,Building2,CircleDollarSign,Clock3,Eye,Globe2,Mail,MapPin,PackageCheck,PackageOpen,Plus,RefreshCw,Save,Search,Settings2,ShieldCheck,ShoppingBag,Tag,Timer,UserRound,UsersRound,Phone,X} from 'lucide-react';
+import {ArrowUpRight,Building2,CircleDollarSign,Clock3,Eye,Globe2,Mail,MapPin,MousePointerClick,PackageCheck,PackageOpen,Plus,RefreshCw,Save,Search,Settings2,ShieldCheck,ShoppingBag,Tag,Timer,UserRound,UsersRound,Phone,X} from 'lucide-react';
 import DigitalPages from './DigitalPages';
 import './adminmodules.css';
 import './settings.css';
@@ -104,7 +104,7 @@ function CustomerDetail({customer,onClose}:{customer:Customer;onClose:()=>void})
  </section></div>;
 }
 
-type Product={id:number;name:string;description?:string|null;category?:string|null;price_dop:number;production_cost_dop?:number|null;lead_time_days?:number|null;is_active:boolean|number|string};
+type Product={id:number;name:string;description?:string|null;category?:string|null;price_dop:number;production_cost_dop?:number|null;lead_time_days?:number|null;is_active:boolean|number|string;clicks?:number|null};
 type ProductFilter='all'|'active'|'inactive';
 const productFilters:{id:ProductFilter;label:string}[]=[{id:'all',label:'Todos'},{id:'active',label:'Activos'},{id:'inactive',label:'Inactivos'}];
 function activeProduct(product:Product){return product.is_active===true||Number(product.is_active)===1;}
@@ -156,7 +156,7 @@ function ProductsPage({api,csrf}:{api:string;csrf?:string}){
       <div className="product-card-top"><span className="product-card-icon"><PackageOpen size={20}/></span><span className={`product-visibility ${isActive?'active':'inactive'}`}><i/>{isActive?'En catálogo':'No publicado'}</span></div>
       <div className="product-card-copy"><span className="product-category">{product.category||'Sin categoría'}</span><h3>{product.name}</h3><p>{product.description||'Sin descripción registrada.'}</p></div>
       <div className="product-card-price"><span>Precio de venta</span><strong>{money(price)}</strong></div>
-      <div className="product-card-footer"><span>{Number(product.lead_time_days)>0?<><Timer size={14}/> {product.lead_time_days} {Number(product.lead_time_days)===1?'día':'días'}</>:<><Timer size={14}/> Tiempo no definido</>}</span>{margin!==null&&<span>Margen bruto <strong>{margin}%</strong></span>}</div>
+      <div className="product-card-footer"><span><MousePointerClick size={14}/> {Number(product.clicks||0)} {(Number(product.clicks||0)===1?'clic':'clics')} en el catálogo</span><span>{Number(product.lead_time_days)>0?<><Timer size={14}/> {product.lead_time_days} {Number(product.lead_time_days)===1?'día':'días'}</>:<><Timer size={14}/> Tiempo no definido</>}</span>{margin!==null&&<span>Margen bruto <strong>{margin}%</strong></span>}</div>
      </article>;
     })}</div>
    }
@@ -183,8 +183,9 @@ function ProductForm({api,csrf,onClose,onDone}:{api:string;csrf?:string;onClose:
  </form></div>;
 }
 
+type OrderItem={product_name:string;quantity:number;unit_price_dop:number};
 type Order={
- id:number;order_number:string;customer_name:string;business_name?:string|null;phone:string;
+ id:number;order_number:string;customer_name:string;business_name?:string|null;phone:string;items?:OrderItem[];
  email?:string|null;delivery_address?:string|null;notes?:string|null;item_count:number;
  subtotal_dop:number;shipping_dop:number;discount_dop:number;total_dop:number;
  payment_method:string;payment_status:string;status:string;created_at:string;
@@ -243,7 +244,6 @@ function OrdersPage({api,csrf}:{api:string;csrf?:string}){
   }catch(e){setError(e instanceof Error?e.message:'No se pudo actualizar el pedido');}
   finally{setSaving(false);}
  };
- const revenue=items.filter(order=>order.status!=='cancelled').reduce((total,order)=>total+Number(order.total_dop||0),0);
  return <section className="orders-page">
   <div className="orders-heading">
    <div><p className="eyebrow">OPERACIÓN COMERCIAL</p><h1>Pedidos</h1><p className="muted">Consulta solicitudes, revisa sus datos y mantén cada pedido al día.</p></div>
@@ -254,7 +254,7 @@ function OrdersPage({api,csrf}:{api:string;csrf?:string}){
    <div className="orders-metric"><span className="orders-metric-icon blue"><ShoppingBag size={18}/></span><div><small>Pedidos recibidos</small><strong>{loading?'—':items.length}</strong></div></div>
    <div className="orders-metric"><span className="orders-metric-icon amber"><Clock3 size={18}/></span><div><small>Pendientes</small><strong>{loading?'—':countFor('pending')}</strong></div></div>
    <div className="orders-metric"><span className="orders-metric-icon violet"><PackageCheck size={18}/></span><div><small>En proceso</small><strong>{loading?'—':countFor('in-progress')}</strong></div></div>
-   <div className="orders-metric"><span className="orders-metric-icon green"><CircleDollarSign size={18}/></span><div><small>Ventas no canceladas</small><strong>{loading?'—':money(revenue)}</strong></div></div>
+   <div className="orders-metric"><span className="orders-metric-icon green"><PackageCheck size={18}/></span><div><small>Entregados</small><strong>{loading?'—':countFor('delivered')}</strong></div></div>
   </div>
   <div className="orders-list-panel">
    <div className="orders-list-heading"><div><h2>Todos los pedidos</h2><p>{loading?'Cargando pedidos…':`${filtered.length} ${filtered.length===1?'resultado':'resultados'}`}</p></div>
@@ -263,13 +263,12 @@ function OrdersPage({api,csrf}:{api:string;csrf?:string}){
    <div className="orders-filters" role="group" aria-label="Filtrar pedidos por estado">
     {groups.map(item=><button type="button" key={item.id} className={group===item.id?'active':''} aria-pressed={group===item.id} onClick={()=>setGroup(item.id)}>{item.label}<span>{countFor(item.id)}</span></button>)}
    </div>
-   <div className="orders-table-wrap"><table className="orders-table"><thead><tr><th>Pedido</th><th>Cliente</th><th>Fecha</th><th>Pago</th><th>Total</th><th>Estado</th><th><span className="sr-only">Acciones</span></th></tr></thead>
-    <tbody>{loading?<tr><td colSpan={7} className="table-empty">Cargando pedidos…</td></tr>:filtered.length===0?<tr><td colSpan={7} className="orders-empty"><ShoppingBag size={24}/><strong>{items.length?'No encontramos pedidos':'Todavía no hay pedidos'}</strong><span>{items.length?'Prueba con otra búsqueda o filtro.':'Los pedidos nuevos aparecerán aquí.'}</span></td></tr>:filtered.map(order=><tr key={order.id}>
-     <td><strong className="orders-number">{order.order_number}</strong><small>{Number(order.item_count||0)} {Number(order.item_count||0)===1?'producto':'productos'}</small></td>
+   <div className="orders-table-wrap"><table className="orders-table"><thead><tr><th>Pedido</th><th>Cliente</th><th>Fecha</th><th>Pago</th><th>Estado</th><th><span className="sr-only">Acciones</span></th></tr></thead>
+    <tbody>{loading?<tr><td colSpan={6} className="table-empty">Cargando pedidos…</td></tr>:filtered.length===0?<tr><td colSpan={6} className="orders-empty"><ShoppingBag size={24}/><strong>{items.length?'No encontramos pedidos':'Todavía no hay pedidos'}</strong><span>{items.length?'Prueba con otra búsqueda o filtro.':'Los pedidos nuevos aparecerán aquí.'}</span></td></tr>:filtered.map(order=><tr key={order.id}>
+     <td><strong className="orders-number">{order.order_number}</strong><small>{Number(order.item_count||0)} {Number(order.item_count||0)===1?'producto':'productos'}</small>{order.items&&order.items.length>0&&<small className="orders-products" title={order.items.map(item=>`${item.product_name} ×${item.quantity}`).join(', ')}>{order.items.map(item=>item.product_name).join(', ')}</small>}</td>
      <td><strong>{order.customer_name||'Cliente sin nombre'}</strong><small>{order.business_name||order.phone||'Sin negocio asociado'}</small></td>
      <td>{orderDate(order.created_at)}</td>
      <td><span className={`orders-payment ${order.payment_status==='paid'?'paid':''}`}>{paymentStatusLabels[order.payment_status]||'Pendiente'}</span><small>{paymentMethodLabels[order.payment_method]||order.payment_method||'Por confirmar'}</small></td>
-     <td className="orders-total">{money(order.total_dop)}</td>
      <td><span className={`orders-status ${orderGroup(order.status)}`}>{orderStatusLabels[order.status]||order.status}</span></td>
      <td><button type="button" className="orders-view" onClick={()=>openOrder(order)} aria-label={`Ver pedido ${order.order_number}`}><Eye size={16}/><span>Ver</span></button></td>
     </tr>)}</tbody>
@@ -280,7 +279,8 @@ function OrdersPage({api,csrf}:{api:string;csrf?:string}){
    <p className="eyebrow">DETALLE DEL PEDIDO</p><h2 id="order-detail-title">{selected.order_number}</h2><p className="orders-detail-date">Recibido el {orderDate(selected.created_at)}</p>
    <div className="orders-detail-block"><h3>Cliente</h3><strong>{selected.customer_name}</strong>{selected.business_name&&<span>{selected.business_name}</span>}<a href={`tel:${selected.phone}`}>{selected.phone}</a>{selected.email&&<a href={`mailto:${selected.email}`}>{selected.email}</a>}</div>
    <div className="orders-detail-block"><h3>Entrega</h3><p>{selected.delivery_address||'No se indicó dirección de entrega.'}</p>{selected.notes&&<p className="orders-note">{selected.notes}</p>}</div>
-   <div className="orders-detail-block"><h3>Resumen</h3><div className="orders-total-line"><span>{Number(selected.item_count||0)} {Number(selected.item_count||0)===1?'producto':'productos'}</span><strong>{money(selected.subtotal_dop)}</strong></div>{Number(selected.shipping_dop)>0&&<div className="orders-total-line"><span>Envío</span><strong>{money(selected.shipping_dop)}</strong></div>}{Number(selected.discount_dop)>0&&<div className="orders-total-line"><span>Descuento</span><strong>− {money(selected.discount_dop)}</strong></div>}<div className="orders-total-line grand"><span>Total</span><strong>{money(selected.total_dop)}</strong></div><p className="orders-payment-detail">Pago: {paymentMethodLabels[selected.payment_method]||selected.payment_method||'Por confirmar'} · {paymentStatusLabels[selected.payment_status]||'Pendiente'}</p></div>
+   <div className="orders-detail-block"><h3>Productos</h3>{selected.items&&selected.items.length>0?<ul className="orders-items">{selected.items.map((item,index)=><li key={index}><span>{item.product_name}</span><small>× {item.quantity}</small></li>)}</ul>:<p className="orders-items-empty">Este pedido no tiene productos registrados.</p>}</div>
+   <div className="orders-detail-block"><h3>Acuerdo</h3><p className="orders-payment-detail">Precio y forma de pago: se acuerdan por WhatsApp.</p><p className="orders-payment-detail">Pago: {paymentMethodLabels[selected.payment_method]||selected.payment_method||'Por confirmar'} · {paymentStatusLabels[selected.payment_status]||'Pendiente'}</p></div>
    <div className="orders-status-editor"><label htmlFor="order-status">Estado del pedido</label><select id="order-status" value={nextStatus} onChange={event=>setNextStatus(event.target.value)} disabled={saving}>{orderStatuses.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
    {error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}</div>}
    <div className="modal-actions"><button type="button" className="button secondary" onClick={()=>setSelected(null)}>Cerrar</button><button type="button" className="button" onClick={saveStatus} disabled={saving||nextStatus===selected.status}>{saving?'Guardando…':'Guardar estado'} <Save size={15}/></button></div>

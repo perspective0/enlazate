@@ -7,7 +7,11 @@ import {
   ShoppingBag,
   X,
 } from "lucide-react";
+import ProductPhoto from "./ProductPhoto";
 import { productIcon } from "./productIcon";
+import { trackClick } from "./track";
+
+const WHATSAPP = "18293861067";
 
 type Product = {
   id: number;
@@ -15,6 +19,7 @@ type Product = {
   description: string;
   price_dop: number;
   category?: string;
+  slug?: string;
 };
 
 const cleanTag = (value?: string) =>
@@ -25,7 +30,10 @@ export default function Store({ api }: { api: string }) {
   const [cart, setCart] = useState<Record<number, number>>({});
   const [checkout, setCheckout] = useState(false);
   const [done, setDone] = useState("");
-  const [query, setQuery] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [query, setQuery] = useState(
+    () => new URLSearchParams(window.location.search).get("q") || ""
+  );
   const [filter, setFilter] = useState("Todas");
 
   useEffect(() => {
@@ -78,24 +86,30 @@ export default function Store({ api }: { api: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         customer_name: f.get("customer_name"),
-        business_name: f.get("business_name"),
         phone: f.get("phone"),
-        email: f.get("email"),
-        delivery_address: f.get("delivery_address"),
         notes: f.get("notes"),
-        payment_method: f.get("payment_method"),
         items,
       }),
     });
     const d = await r.json();
     if (r.ok) {
-      setDone(
-        `Pedido ${d.order_number} recibido. Total: RD$ ${Number(
-          d.total_dop
-        ).toLocaleString("es-DO", { minimumFractionDigits: 2 })}`
-      );
+      const lines = items.map((item) => {
+        const p = products.find((x) => x.id === item.product_id);
+        return `- ${p?.name || "Solución"} x${item.quantity}`;
+      });
+      const text = [
+        `Hola ENLÁZATE, envié el pedido ${d.order_number}.`,
+        "Productos:",
+        ...lines,
+        `Nombre: ${f.get("customer_name")}`,
+        `Teléfono: ${f.get("phone")}`,
+      ].join("\n");
+      const url = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+      setDone(`Pedido ${d.order_number} recibido.`);
+      setWhatsapp(url);
       setCart({});
       setCheckout(false);
+      window.open(url, "_blank", "noopener");
     } else {
       alert(d.message || "No se pudo crear el pedido");
     }
@@ -122,7 +136,19 @@ export default function Store({ api }: { api: string }) {
           Nosotros te contactamos para confirmar el diseño y la entrega.
         </p>
 
-        {done && <div className="notice">{done}</div>}
+        {done && (
+          <div className="notice">
+            <strong>{done}</strong>
+            <span>
+              Acordamos el precio y la entrega por WhatsApp.
+            </span>
+            {whatsapp && (
+              <a className="button" href={whatsapp} target="_blank" rel="noreferrer">
+                Confirmar por WhatsApp <ArrowRight size={16} />
+              </a>
+            )}
+          </div>
+        )}
 
         {products.length > 0 && (
           <div className="catalog-tools">
@@ -165,6 +191,7 @@ export default function Store({ api }: { api: string }) {
                   className={`store-card${qty ? " in-cart" : ""}`}
                   key={p.id}
                 >
+                  <ProductPhoto slug={p.slug} name={p.name} />
                   <div className="product-top">
                     <span className="product-icon">
                       <Icon size={18} />
@@ -184,7 +211,13 @@ export default function Store({ api }: { api: string }) {
                       })}
                     </strong>
                   )}
-                  <button className="button" onClick={() => add(p.id)}>
+                  <button
+                    className="button"
+                    onClick={() => {
+                      trackClick(api, p.slug, "catalogo");
+                      add(p.id);
+                    }}
+                  >
                     <Plus size={15} /> {qty ? `En el carrito (${qty})` : "Agregar"}
                   </button>
                 </article>
@@ -254,28 +287,12 @@ export default function Store({ api }: { api: string }) {
                 <input name="customer_name" required />
               </label>
               <label>
-                Negocio
-                <input name="business_name" />
+                Teléfono / WhatsApp
+                <input name="phone" required placeholder="809 000 0000" />
               </label>
               <label>
-                Teléfono
-                <input name="phone" required />
-              </label>
-              <label>
-                Correo electrónico
-                <input name="email" type="email" />
-              </label>
-              <label>
-                Dirección de entrega
-                <input name="delivery_address" />
-              </label>
-              <label>
-                Método de pago
-                <select name="payment_method">
-                  <option value="pending">Por confirmar</option>
-                  <option value="manual_transfer">Transferencia manual</option>
-                  <option value="cash">Efectivo</option>
-                </select>
+                Comentario (opcional)
+                <input name="notes" placeholder="¿Para qué negocio es?" />
               </label>
               <button className="button full" disabled={count === 0}>
                 Enviar pedido <ArrowRight size={16} />

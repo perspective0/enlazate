@@ -11,7 +11,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import ProductPhoto from "./ProductPhoto";
 import { productIcon } from "./productIcon";
+import { trackClick } from "./track";
 import "./marketing.css";
 
 type Product = {
@@ -24,7 +26,15 @@ type Product = {
   slug?: string;
 };
 
-const fallbackProducts = [
+type Card = {
+  name: string;
+  description: string;
+  tag: string;
+  price?: number;
+  slug?: string;
+};
+
+const fallbackProducts: Card[] = [
   {
     name: "Menú digital",
     description:
@@ -115,13 +125,14 @@ export default function Marketing({ api }: { api: string }) {
       .catch(() => {});
   }, [api]);
 
-  const cards = products.length
+  const cards: Card[] = products.length
     ? products.slice(0, 9).map((p) => ({
         name: p.name,
         description:
           p.description || "Una solución conectada para tu negocio.",
         tag: (p.category || "ENLÁZATE").replace(/^Enlázate\s+/i, ""),
         price: p.price_dop,
+        slug: p.slug,
       }))
     : fallbackProducts;
 
@@ -143,7 +154,7 @@ export default function Marketing({ api }: { api: string }) {
           </a>
           <a
             className="button small"
-            href="https://wa.me/18090000000"
+            href="https://wa.me/18293861067"
             target="_blank"
             rel="noreferrer"
           >
@@ -266,6 +277,7 @@ export default function Marketing({ api }: { api: string }) {
               const Icon = productIcon(`${c.name} ${c.tag}`);
               return (
               <article key={c.name}>
+                <ProductPhoto slug={c.slug} name={c.name} />
                 <div className="product-top">
                   <span className="product-icon">
                     <Icon size={18} />
@@ -282,7 +294,12 @@ export default function Marketing({ api }: { api: string }) {
                     })}
                   </strong>
                 ) : null}
-                <a href={"/catalogo"}>
+                <a
+                  href={
+                    c.slug ? `/catalogo?q=${encodeURIComponent(c.name)}` : "/catalogo"
+                  }
+                  onClick={() => trackClick(api, c.slug, "home")}
+                >
                   Ver producto <ArrowRight size={14} />
                 </a>
               </article>
@@ -396,7 +413,7 @@ export default function Marketing({ api }: { api: string }) {
           <div className="cta-actions">
             <a
               className="button"
-              href="https://wa.me/18090000000"
+              href="https://wa.me/18293861067"
               target="_blank"
               rel="noreferrer"
             >

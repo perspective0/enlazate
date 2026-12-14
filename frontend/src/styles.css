@@ -1440,6 +1440,25 @@ code {
     color: #fff
 }
 
+.store .notice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    border-radius: 14px;
+    padding: 16px 18px;
+    margin: 0 0 26px
+}
+
+.store .notice strong {
+    font-size: 14px
+}
+
+.store .notice .button {
+    border-radius: 999px;
+    margin-top: 6px
+}
+
 .store-lead {
     color: #6b7783;
     font-size: 15px;
@@ -1896,3 +1915,5 @@ code {
         min-height: 50px;
     }
 }
+
+.product-photo{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;margin-bottom:14px;background:#eef3f5;border:1px solid #e6ecef}
