@@ -1,3 +1,424 @@
-import {useEffect,useState} from 'react';import {ArrowRight,Check,Menu,ScanLine,ShieldCheck,X} from 'lucide-react';import './marketing.css';
-type Product={id:number;name:string;description:string;price_dop:number;category?:string;lead_time_days?:number};
-export default function Marketing({api}:{api:string}){const [products,setProducts]=useState<Product[]>([]);const [mobile,setMobile]=useState(false);useEffect(()=>{fetch(`${api}/api/products`).then(r=>r.json()).then(d=>setProducts(d.items||[])).catch(()=>{})},[api]);return <div className="marketing"><header className="marketing-nav"><a href="/" className="brand"><span className="brand-mark">↗</span> ENLÁZATE</a><nav className={mobile?'mobile-open':''}><a href="#soluciones">Soluciones</a><a href="#como-funciona">Cómo funciona</a><a href="#faq">Preguntas frecuentes</a><a className="button small" href="https://wa.me/18090000000" target="_blank" rel="noreferrer">Hablar por WhatsApp <ArrowRight size={14}/></a></nav><button className="mobile-menu" onClick={()=>setMobile(!mobile)}>{mobile?<X/>:<Menu/>}</button></header><main><section className="marketing-hero"><div><p className="eyebrow">SOLUCIONES DIGITALES PARA NEGOCIOS</p><h1>Conecta tu negocio con una sola <em>escaneada.</em></h1><p className="lead">Displays, menús digitales, NFC y códigos QR dinámicos para que tus clientes encuentren lo que necesitan en segundos.</p><div className="hero-actions"><a className="button" href="#soluciones">Ver soluciones <ArrowRight size={16}/></a><a className="text-link" href="#como-funciona">Así funciona</a></div><div className="trust-line"><ShieldCheck size={16}/> QR permanente · Actualizable · Sin cuenta para tus clientes</div></div><div className="marketing-visual"><div className="visual-label">TU NEGOCIO, MÁS CONECTADO</div><div className="visual-qr"><div className="qr-grid">{Array.from({length:81},(_,i)=><i key={i} className={(i%4===0||[0,1,2,3,9,18,27,36,45,54,63,72,73,74,75,8,17,26,35,44,53,62,71,80].includes(i))?'on':''}/>)}</div></div><div className="visual-caption"><ScanLine size={17}/><span>Un QR. Muchas posibilidades.</span></div></div></section><section id="como-funciona" className="how"><p className="eyebrow">SIMPLE PARA TI, FÁCIL PARA TUS CLIENTES</p><h2>Del papel a la experiencia digital.</h2><div className="how-grid"><div><b>01</b><h3>Elige una solución</h3><p>Selecciona el producto que mejor encaja con tu negocio.</p></div><div><b>02</b><h3>Nosotros lo configuramos</h3><p>Preparamos tu QR dinámico y el diseño para producción.</p></div><div><b>03</b><h3>Actualiza cuando quieras</h3><p>Cambia el destino sin imprimir un código nuevo.</p></div></div></section><section id="soluciones" className="marketing-products"><div className="section-heading"><div><p className="eyebrow">CATÁLOGO</p><h2>Soluciones listas para usar.</h2></div><a className="text-link" href="/catalogo">Ver catálogo completo <ArrowRight size={15}/></a></div><div className="marketing-product-grid">{products.slice(0,6).map(p=><article key={p.id}><span>{p.category||'ENLÁZATE'}</span><h3>{p.name}</h3><p>{p.description||'Una solución conectada para tu negocio.'}</p><strong>Desde RD$ {Number(p.price_dop).toLocaleString('es-DO',{minimumFractionDigits:2})}</strong><a href={`/catalogo#${p.slug}`}>Ver producto <ArrowRight size={14}/></a></article>)}{!products.length&&['Menú digital','Displays para reseñas','Tarjetas NFC'].map((x,i)=><article key={x}><span>ENLÁZATE 0{i+1}</span><h3>{x}</h3><p>Soluciones físicas y digitales para conectar con tus clientes.</p><a href="https://wa.me/18090000000">Solicitar información <ArrowRight size={14}/></a></article>)}</div></section><section id="faq" className="faq"><div><p className="eyebrow">PREGUNTAS FRECUENTES</p><h2>Lo importante, claro.</h2></div><div><details open><summary>¿Qué pasa si cambio mi menú o enlace?</summary><p>Actualizamos el destino desde ENLÁZATE. Tu código impreso sigue funcionando.</p></details><details><summary>¿Mis clientes necesitan registrarse?</summary><p>No. Tus clientes solo escanean y acceden a la experiencia pública.</p></details><details><summary>¿Puedo pedir por WhatsApp?</summary><p>Sí. También puedes crear un pedido desde nuestro catálogo sin crear una cuenta.</p></details></div></section></main><footer className="marketing-footer"><div className="brand"><span className="brand-mark">↗</span> ENLÁZATE</div><span>Tu negocio, más conectado.</span><span><a href="mailto:hola@enlazate.com.do">hola@enlazate.com.do</a></span><span>© 2026 ENLÁZATE</span></footer></div>}
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  Menu,
+  QrCode,
+  RefreshCw,
+  ScanLine,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { productIcon } from "./productIcon";
+import "./marketing.css";
+
+type Product = {
+  id: number;
+  name: string;
+  description: string;
+  price_dop: number;
+  category?: string;
+  lead_time_days?: number;
+  slug?: string;
+};
+
+const fallbackProducts = [
+  {
+    name: "Menú digital",
+    description:
+      "Tu carta siempre al día. Actualiza precios y platos sin reimprimir nada.",
+    tag: "GASTRONOMÍA",
+  },
+  {
+    name: "Menú con pedidos en mesa",
+    description:
+      "Tus clientes piden desde el teléfono y el pedido llega directo a cocina.",
+    tag: "PEDIDOS",
+  },
+  {
+    name: "Displays para reseñas",
+    description:
+      "Lleva a tus clientes directo a Google o a tus redes con un solo escaneo.",
+    tag: "REPUTACIÓN",
+  },
+  {
+    name: "Tarjetas NFC",
+    description:
+      "Comparte tu contacto, tu carta o tus redes con un toque al teléfono.",
+    tag: "NETWORKING",
+  },
+  {
+    name: "Página digital del negocio",
+    description:
+      "Un solo enlace con tu menú, tus redes, tu ubicación y tu WhatsApp.",
+    tag: "PRESENCIA",
+  },
+  {
+    name: "Rótulos y displays QR",
+    description:
+      "Acrílicos y soportes impresos con tu marca para mesas y mostrador.",
+    tag: "DISEÑO",
+  },
+  {
+    name: "QR para WiFi y redes",
+    description:
+      "Tus clientes se conectan al WiFi o te siguen sin escribir contraseñas.",
+    tag: "CONEXIÓN",
+  },
+  {
+    name: "Tarjetas de presentación digitales",
+    description:
+      "Tu contacto completo en un QR o NFC. Sin repartir papeles.",
+    tag: "CONTACTO",
+  },
+  {
+    name: "Encuestas y formularios",
+    description:
+      "Recoge opiniones y datos de tus clientes con un formulario en QR.",
+    tag: "DATOS",
+  },
+];
+
+const benefits = [
+  {
+    icon: QrCode,
+    title: "Un código para todo",
+    text: "Menú, redes, reseñas o contacto. Todo conectado a un mismo QR.",
+  },
+  {
+    icon: RefreshCw,
+    title: "Siempre actualizado",
+    text: "Cambia el destino cuando quieras. El código impreso no cambia.",
+  },
+  {
+    icon: Smartphone,
+    title: "Sin apps ni registros",
+    text: "Tus clientes solo escanean. No instalan nada ni crean cuentas.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Diseño que dura",
+    text: "Materiales de calidad, pensados para el uso diario de tu negocio.",
+  },
+];
+
+export default function Marketing({ api }: { api: string }) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [mobile, setMobile] = useState(false);
+
+  useEffect(() => {
+    fetch(`${api}/api/products`)
+      .then((r) => r.json())
+      .then((d) => setProducts(d.items || []))
+      .catch(() => {});
+  }, [api]);
+
+  const cards = products.length
+    ? products.slice(0, 9).map((p) => ({
+        name: p.name,
+        description:
+          p.description || "Una solución conectada para tu negocio.",
+        tag: (p.category || "ENLÁZATE").replace(/^Enlázate\s+/i, ""),
+        price: p.price_dop,
+      }))
+    : fallbackProducts;
+
+  return (
+    <div className="marketing">
+      <header className="marketing-nav">
+        <a href="/" className="brand">
+          <span className="brand-mark">↗</span> ENLÁZATE
+        </a>
+        <nav className={mobile ? "mobile-open" : ""}>
+          <a href="#soluciones" onClick={() => setMobile(false)}>
+            Soluciones
+          </a>
+          <a href="#como-funciona" onClick={() => setMobile(false)}>
+            Cómo funciona
+          </a>
+          <a href="#faq" onClick={() => setMobile(false)}>
+            Preguntas frecuentes
+          </a>
+          <a
+            className="button small"
+            href="https://wa.me/18090000000"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Hablar por WhatsApp <ArrowRight size={14} />
+          </a>
+        </nav>
+        <button
+          className="mobile-menu"
+          aria-label="Abrir menú"
+          onClick={() => setMobile(!mobile)}
+        >
+          {mobile ? <X /> : <Menu />}
+        </button>
+      </header>
+
+      <main>
+        <section className="marketing-hero">
+          <div className="hero-copy">
+            <p className="eyebrow">SOLUCIONES DIGITALES PARA NEGOCIOS</p>
+            <h1>
+              Tu negocio, a un <em>escaneo</em> de distancia.
+            </h1>
+            <p className="lead">
+              Tarjetas QR, menús digitales y displays NFC que conectan a tus
+              clientes con tu marca en segundos. Sin apps, sin registros y sin
+              complicaciones.
+            </p>
+            <div className="hero-actions">
+              <a className="button" href="#soluciones">
+                Ver soluciones <ArrowRight size={16} />
+              </a>
+              <a className="text-link" href="#como-funciona">
+                Así funciona
+              </a>
+            </div>
+            <div className="trust-line">
+              <ShieldCheck size={16} /> QR permanente · Actualizable · Sin cuenta
+              para tus clientes
+            </div>
+          </div>
+          <div className="hero-media">
+            <img
+              src="/images/escaneame-acrilico.webp"
+              alt="Display acrílico ENLÁZATE con código QR"
+            />
+            <div className="hero-badge">
+              <ScanLine size={16} />
+              <span>Escanea y listo</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="marketing-benefits">
+          {benefits.map(({ icon: Icon, title, text }) => (
+            <article key={title}>
+              <span className="benefit-icon">
+                <Icon size={20} />
+              </span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
+        </section>
+
+        <section id="como-funciona" className="how">
+          <p className="eyebrow">SIMPLE PARA TI, FÁCIL PARA TUS CLIENTES</p>
+          <h2>Del papel a la experiencia digital.</h2>
+          <p className="how-lead">
+            Tres pasos. Tú eliges el producto y nosotros hacemos el resto.
+          </p>
+          <ol className="how-grid">
+            <li>
+              <div className="how-step">
+                <span className="how-icon">
+                  <QrCode size={18} />
+                </span>
+                <b>01</b>
+              </div>
+              <h3>Elige una solución</h3>
+              <p>Selecciona el producto que mejor encaja con tu negocio.</p>
+            </li>
+            <li>
+              <div className="how-step">
+                <span className="how-icon">
+                  <Sparkles size={18} />
+                </span>
+                <b>02</b>
+              </div>
+              <h3>Nosotros lo configuramos</h3>
+              <p>Preparamos tu QR dinámico y el diseño para producción.</p>
+            </li>
+            <li>
+              <div className="how-step">
+                <span className="how-icon">
+                  <RefreshCw size={18} />
+                </span>
+                <b>03</b>
+              </div>
+              <h3>Actualiza cuando quieras</h3>
+              <p>Cambia el destino sin imprimir un código nuevo.</p>
+            </li>
+          </ol>
+          <a className="button how-cta" href="#soluciones">
+            Ver soluciones <ArrowRight size={16} />
+          </a>
+        </section>
+
+        <section id="soluciones" className="marketing-products">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">CATÁLOGO</p>
+              <h2>Soluciones listas para usar.</h2>
+            </div>
+            <a className="text-link" href="/catalogo">
+              Ver catálogo completo <ArrowRight size={15} />
+            </a>
+          </div>
+          <div className="marketing-product-grid">
+            {cards.map((c) => {
+              const Icon = productIcon(`${c.name} ${c.tag}`);
+              return (
+              <article key={c.name}>
+                <div className="product-top">
+                  <span className="product-icon">
+                    <Icon size={18} />
+                  </span>
+                  <span className="product-tag">{c.tag}</span>
+                </div>
+                <h3>{c.name}</h3>
+                <p>{c.description}</p>
+                {"price" in c && Number(c.price) > 0 ? (
+                  <strong>
+                    Desde RD${" "}
+                    {Number(c.price).toLocaleString("es-DO", {
+                      minimumFractionDigits: 2,
+                    })}
+                  </strong>
+                ) : null}
+                <a href={"/catalogo"}>
+                  Ver producto <ArrowRight size={14} />
+                </a>
+              </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="showcase">
+          <article className="showcase-row">
+            <div className="showcase-media portrait">
+              <img
+                src="/images/menu-digital-sistema.webp"
+                alt="Menú digital de un negocio visto en un teléfono"
+              />
+            </div>
+            <div className="showcase-copy">
+              <p className="eyebrow">MENÚS DIGITALES</p>
+              <h2>Tu carta, siempre al día.</h2>
+              <p>
+                Cambia precios, agrega platos o marca lo que se agotó en
+                minutos. El QR de tu mesa sigue siendo el mismo.
+              </p>
+              <ul>
+                <li>
+                  <Check size={16} /> Actualización al instante
+                </li>
+                <li>
+                  <Check size={16} /> Diseño a la medida de tu marca
+                </li>
+                <li>
+                  <Check size={16} /> Funciona en cualquier teléfono
+                </li>
+              </ul>
+            </div>
+          </article>
+          <article className="showcase-row reverse">
+            <div className="showcase-media">
+              <img
+                src="/images/tarjeta-nfc-enlazate.webp"
+                alt="Tarjeta NFC ENLÁZATE por el frente y por detrás"
+              />
+            </div>
+            <div className="showcase-copy">
+              <p className="eyebrow">NFC Y QR</p>
+              <h2>Comparte más con un toque.</h2>
+              <p>
+                Tarjetas y displays que acercan a tus clientes a tu contacto,
+                tus reseñas y tus redes sin escribir nada.
+              </p>
+              <ul>
+                <li>
+                  <Check size={16} /> Un toque o un escaneo
+                </li>
+                <li>
+                  <Check size={16} /> Destino editable cuando quieras
+                </li>
+                <li>
+                  <Check size={16} /> Acabado profesional y duradero
+                </li>
+              </ul>
+            </div>
+          </article>
+        </section>
+
+        <section id="faq" className="faq">
+          <div>
+            <p className="eyebrow">PREGUNTAS FRECUENTES</p>
+            <h2>Lo importante, claro.</h2>
+          </div>
+          <div>
+            <details open>
+              <summary>¿Qué pasa si cambio mi menú o enlace?</summary>
+              <p>
+                Actualizamos el destino desde ENLÁZATE. Tu código impreso sigue
+                funcionando.
+              </p>
+            </details>
+            <details>
+              <summary>¿Mis clientes necesitan registrarse?</summary>
+              <p>
+                No. Tus clientes solo escanean y acceden a la experiencia
+                pública.
+              </p>
+            </details>
+            <details>
+              <summary>¿Puedo pedir por WhatsApp?</summary>
+              <p>
+                Sí. También puedes crear un pedido desde nuestro catálogo sin
+                crear una cuenta.
+              </p>
+            </details>
+            <details>
+              <summary>¿Cuánto tarda mi pedido?</summary>
+              <p>
+                Depende del producto. Te confirmamos el tiempo de entrega al
+                recibir tu solicitud.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <section className="marketing-cta">
+          <div>
+            <Sparkles size={22} />
+            <h2>¿Listo para conectar tu negocio?</h2>
+            <p>
+              Cuéntanos qué necesitas y te ayudamos a elegir la mejor solución.
+            </p>
+          </div>
+          <div className="cta-actions">
+            <a
+              className="button"
+              href="https://wa.me/18090000000"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Escríbenos por WhatsApp <ArrowRight size={16} />
+            </a>
+            <a className="text-link light" href="/catalogo">
+              Explorar catálogo
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer className="marketing-footer">
+        <div className="brand">
+          <span className="brand-mark">↗</span> ENLÁZATE
+        </div>
+        <span>Tu negocio, más conectado.</span>
+        <span>
+          <a href="mailto:hola@enlazate.com.do">hola@enlazate.com.do</a>
+        </span>
+        <span>© 2026 ENLÁZATE</span>
+      </footer>
+    </div>
+  );
+}

@@ -110,7 +110,7 @@ a {
     margin-right: auto
 }
 
-.public-nav>a:not(.button) {
+.public-nav>a:not(.button):not(.brand) {
     font-size: 13px;
     color: #4f5c69
 }
@@ -667,7 +667,7 @@ footer .brand {
         gap: 15px
     }
 
-    .public-nav>a:not(.button) {
+    .public-nav>a:not(.button):not(.brand) {
         display: none
     }
 
@@ -1406,10 +1406,132 @@ code {
     cursor: pointer
 }
 
+.product-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px
+}
+
+.product-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #e6f4f3;
+    color: #0f8c89;
+    transition: background .2s ease, color .2s ease, transform .2s ease
+}
+
+.product-tag {
+    color: #8b959f;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    text-align: right
+}
+
+:is(.marketing-product-grid article, .store-card):hover .product-icon {
+    background: #19aaa6;
+    color: #fff
+}
+
+.store-lead {
+    color: #6b7783;
+    font-size: 15px;
+    line-height: 1.65;
+    max-width: 620px;
+    margin: -26px 0 34px
+}
+
+.catalog-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 26px
+}
+
+.catalog-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #fff;
+    border: 1px solid #dce2e7;
+    border-radius: 999px;
+    padding: 12px 18px;
+    max-width: 420px;
+    color: #8a949e
+}
+
+.catalog-search input {
+    border: 0;
+    outline: 0;
+    font: inherit;
+    font-size: 14px;
+    color: #0c233f;
+    background: none;
+    width: 100%
+}
+
+.catalog-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.catalog-filters button {
+    border: 1px solid #dce2e7;
+    background: #fff;
+    color: #5f6b77;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, border-color .18s ease
+}
+
+.catalog-filters button:hover {
+    border-color: #19aaa6;
+    color: #0f8c89
+}
+
+.catalog-filters button.active {
+    background: #0c233f;
+    border-color: #0c233f;
+    color: #fff
+}
+
 .store-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 15px
+}
+
+.store-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 40px -28px rgba(12, 35, 63, .5);
+    border-color: #cfe4e2
+}
+
+.store-card.in-cart {
+    border-color: #19aaa6;
+    background: #f7fcfc
+}
+
+.store-card > .button {
+    border-radius: 999px;
+    justify-content: center;
+    background: #0c233f
+}
+
+.store-card > .button:hover {
+    background: #19aaa6
 }
 
 .store-card {
@@ -1417,13 +1539,15 @@ code {
     border: 1px solid #e3e7eb;
     padding: 26px;
     min-height: 250px;
+    border-radius: 18px;
     display: flex;
-    flex-direction: column
+    flex-direction: column;
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease
 }
 
 .store-card h2 {
     font: 700 21px Montserrat;
-    margin: 28px 0 9px
+    margin: 0 0 9px
 }
 
 .store-card p {
@@ -1440,6 +1564,65 @@ code {
 .checkout {
     max-height: 90vh;
     overflow: auto
+}
+
+.cart-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #0c233f;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700
+}
+
+.cart-button {
+    border-radius: 999px
+}
+
+.cart-button:hover {
+    border-color: #19aaa6
+}
+
+.button[disabled] {
+    opacity: .5;
+    cursor: not-allowed
+}
+
+@media (max-width: 900px) {
+    .store-grid {
+        grid-template-columns: repeat(2, 1fr)
+    }
+}
+
+@media (max-width: 640px) {
+    .store-grid {
+        grid-template-columns: 1fr
+    }
+
+    .store-main {
+        padding: 45px 6%
+    }
+
+    .store-lead {
+        margin-top: -18px
+    }
+
+    .store-title {
+        display: none
+    }
+
+    .public-nav {
+        gap: 10px
+    }
+
+    .cart-button {
+        padding: 9px 12px;
+        font-size: 12px
+    }
 }
 
 .cart-line {
