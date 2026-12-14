@@ -37,54 +37,63 @@ type Card = {
 const fallbackProducts: Card[] = [
   {
     name: "Menú digital",
+    slug: "menu-digital",
     description:
       "Tu carta siempre al día. Actualiza precios y platos sin reimprimir nada.",
     tag: "GASTRONOMÍA",
   },
   {
     name: "Menú con pedidos en mesa",
+    slug: "menu-pedidos-mesa",
     description:
       "Tus clientes piden desde el teléfono y el pedido llega directo a cocina.",
     tag: "PEDIDOS",
   },
   {
     name: "Displays para reseñas",
+    slug: "displays-resenas",
     description:
       "Lleva a tus clientes directo a Google o a tus redes con un solo escaneo.",
     tag: "REPUTACIÓN",
   },
   {
     name: "Tarjetas NFC",
+    slug: "tarjetas-nfc",
     description:
       "Comparte tu contacto, tu carta o tus redes con un toque al teléfono.",
     tag: "NETWORKING",
   },
   {
     name: "Página digital del negocio",
+    slug: "pagina-digital-negocio",
     description:
       "Un solo enlace con tu menú, tus redes, tu ubicación y tu WhatsApp.",
     tag: "PRESENCIA",
   },
   {
     name: "Rótulos y displays QR",
+    slug: "rotulos-displays-qr",
     description:
       "Acrílicos y soportes impresos con tu marca para mesas y mostrador.",
     tag: "DISEÑO",
   },
   {
     name: "QR para WiFi y redes",
+    slug: "qr-wifi-redes",
     description:
       "Tus clientes se conectan al WiFi o te siguen sin escribir contraseñas.",
     tag: "CONEXIÓN",
   },
   {
     name: "Tarjetas de presentación digitales",
+    slug: "tarjetas-presentacion-digitales",
     description:
       "Tu contacto completo en un QR o NFC. Sin repartir papeles.",
     tag: "CONTACTO",
   },
   {
     name: "Encuestas y formularios",
+    slug: "encuestas-formularios",
     description:
       "Recoge opiniones y datos de tus clientes con un formulario en QR.",
     tag: "DATOS",
