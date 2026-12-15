@@ -10,7 +10,6 @@ import {
   Receipt,
   RefreshCw,
   Users,
-  X,
 } from "lucide-react";
 import "./staffservice.css";
 
@@ -131,6 +130,7 @@ export default function StaffTables({
   pageId,
   onPageChange,
   canSwitch,
+  onBadge,
 }: {
   api: string;
   csrf?: string;
@@ -138,12 +138,15 @@ export default function StaffTables({
   pageId: number | null;
   onPageChange: (id: number) => void;
   canSwitch: boolean;
+  onBadge?: (count: number) => void;
 }) {
   const [items, setItems] = useState<StaffTable[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
+  const [closing, setClosing] = useState<StaffTable | null>(null);
+  const [closeReason, setCloseReason] = useState("");
   const [expanded, setExpanded] = useState<number | null>(null);
   const [details, setDetails] = useState<Record<number, TableDetail>>({});
   const [detailLoading, setDetailLoading] = useState<number | null>(null);
@@ -181,6 +184,10 @@ export default function StaffTables({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    onBadge?.(items.filter((table) => table.session_public_id).length);
+  }, [items, onBadge]);
 
   const loadDetail = useCallback(
     async (tableId: number) => {
@@ -224,14 +231,16 @@ export default function StaffTables({
     if (!details[table.id]) void loadDetail(table.id);
   };
 
+  const askClose = (table: StaffTable) => {
+    setClosing(table);
+    setCloseReason("");
+    setError("");
+    setNotice("");
+  };
+
   const close = async (table: StaffTable) => {
     const pending = table.open_orders + table.open_requests;
     if (pending > 0) return;
-    const reason = window.prompt(
-      `¿Cerrar la mesa ${table.label}?\n\nEscribe el motivo (opcional).`,
-      "",
-    );
-    if (reason === null) return;
     setBusy(table.id);
     setError("");
     setNotice("");
@@ -239,10 +248,15 @@ export default function StaffTables({
       await request(
         api,
         `/api/staff/tables/${table.id}/session/close`,
-        { method: "POST", body: JSON.stringify({ reason }) },
+        {
+          method: "POST",
+          body: JSON.stringify({ reason: closeReason.trim() }),
+        },
         csrf,
       );
-      setNotice(`Mesa ${table.label} cerrada.`);
+      setNotice(`${table.label} cerrada.`);
+      setClosing(null);
+      setCloseReason("");
       if (expanded === table.id) {
         setExpanded(null);
         setDetails((current) => {
@@ -496,8 +510,16 @@ export default function StaffTables({
       </div>
 
       {error && (
-        <div className="alert" role="alert">
-          {error}
+        <div className="alert staff-alert" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <RefreshCw size={14} /> Reintentar
+          </button>
         </div>
       )}
       {notice && (
@@ -507,7 +529,16 @@ export default function StaffTables({
       )}
 
       {loading ? (
-        <p className="staff-state">Cargando mesas…</p>
+        <div className="st-list" aria-label="Cargando mesas">
+          {[0, 1, 2].map((key) => (
+            <div className="st-card st-skeleton" key={key}>
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <div className="staff-empty">
           <Armchair size={24} />
@@ -542,7 +573,8 @@ export default function StaffTables({
                     </p>
                     <div className="st-counts">
                       <span>
-                        <ClipboardList size={13} /> {table.open_orders} pedidos
+                        <ClipboardList size={13} /> {table.open_orders}{" "}
+                        {table.open_orders === 1 ? "pedido" : "pedidos"}
                       </span>
                       <span>
                         <Armchair size={13} /> {table.open_requests}{" "}
@@ -578,13 +610,50 @@ export default function StaffTables({
                       <button
                         type="button"
                         className="button secondary st-close"
-                        onClick={() => void close(table)}
+                        onClick={() => askClose(table)}
                         disabled={busy === table.id || pending > 0}
+                        aria-expanded={closing?.id === table.id}
                       >
-                        <X size={14} />
+                        <DoorOpen size={14} />
                         {busy === table.id ? "Cerrando…" : "Cerrar mesa"}
                       </button>
                     </div>
+                    {closing?.id === table.id && (
+                      <div className="st-close-form">
+                        <label>
+                          Motivo del cierre (opcional)
+                          <textarea
+                            value={closeReason}
+                            onChange={(event) =>
+                              setCloseReason(event.target.value)
+                            }
+                            rows={2}
+                            maxLength={255}
+                            placeholder="Ej. La mesa terminó y pagó"
+                          />
+                        </label>
+                        <div>
+                          <button
+                            type="button"
+                            className="button secondary"
+                            onClick={() => setClosing(null)}
+                            disabled={busy === table.id}
+                          >
+                            Volver
+                          </button>
+                          <button
+                            type="button"
+                            className="button danger"
+                            onClick={() => void close(table)}
+                            disabled={busy === table.id}
+                          >
+                            {busy === table.id
+                              ? "Cerrando…"
+                              : "Confirmar cierre"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {isOpen && renderDetail(table)}
                   </>
                 ) : (

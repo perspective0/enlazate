@@ -266,8 +266,16 @@ export default function TeamManager({
       </div>
 
       {error && (
-        <div className="alert" role="alert">
-          {error}
+        <div className="alert staff-alert" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={load}
+            disabled={loading}
+          >
+            <RefreshCw size={14} /> Reintentar
+          </button>
         </div>
       )}
       {notice && (
@@ -293,7 +301,13 @@ export default function TeamManager({
           <div className="team-form-grid">
             <label>
               Nombre
-              <input name="name" required maxLength={120} placeholder="Ej. Ana Pérez" />
+              <input
+                name="name"
+                required
+                maxLength={120}
+                autoComplete="off"
+                placeholder="Ej. Ana Pérez"
+              />
             </label>
             <label>
               Correo electrónico
@@ -301,6 +315,7 @@ export default function TeamManager({
                 name="email"
                 type="email"
                 required
+                autoComplete="off"
                 placeholder="ana@minegocio.com"
               />
             </label>
@@ -311,6 +326,7 @@ export default function TeamManager({
                 type="password"
                 required
                 minLength={8}
+                autoComplete="new-password"
                 placeholder="Mínimo 8 caracteres"
               />
             </label>
@@ -350,7 +366,24 @@ export default function TeamManager({
       )}
 
       {loading ? (
-        <p className="team-state">Cargando accesos…</p>
+        <div className="team-list" aria-label="Cargando accesos">
+          {[0, 1].map((key) => (
+            <div className="team-card st-skeleton" key={key}>
+              <div className="team-card-main">
+                <i />
+                <i />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="team-empty">
+          <UserCog size={24} />
+          <strong>Todavía no hay accesos del equipo</strong>
+          <span>
+            Crea un acceso con «Añadir acceso» y asígnalo a un restaurante.
+          </span>
+        </div>
       ) : (
         <div className="team-list">
           {items.map((member) => (
@@ -428,6 +461,7 @@ export default function TeamManager({
                       <input
                         type="password"
                         minLength={8}
+                        autoComplete="new-password"
                         value={editPassword}
                         onChange={(event) => setEditPassword(event.target.value)}
                         placeholder="Dejar vacío para no cambiar"

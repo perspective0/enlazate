@@ -146,6 +146,7 @@ export default function TableOrders({
   pageId,
   onPageChange,
   canSwitch,
+  onBadge,
 }: {
   api: string;
   csrf?: string;
@@ -153,6 +154,7 @@ export default function TableOrders({
   pageId: number | null;
   onPageChange: (id: number) => void;
   canSwitch: boolean;
+  onBadge?: (count: number) => void;
 }) {
   const [items, setItems] = useState<Order[]>([]);
   const [counts, setCounts] = useState<Counts>({});
@@ -221,6 +223,10 @@ export default function TableOrders({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    onBadge?.(counts.active ?? 0);
+  }, [counts, onBadge]);
 
   useEffect(() => {
     if (!pageId) return;
@@ -390,8 +396,16 @@ export default function TableOrders({
       </div>
 
       {error && (
-        <div className="alert" role="alert">
-          {error}
+        <div className="alert staff-alert" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <RefreshCw size={14} /> Reintentar
+          </button>
         </div>
       )}
       {notice && (
@@ -464,7 +478,17 @@ export default function TableOrders({
       </div>
 
       {loading ? (
-        <p className="to-state">Cargando pedidos…</p>
+        <div className="to-list" aria-label="Cargando pedidos">
+          {[0, 1, 2].map((key) => (
+            <div className="to-card st-skeleton" key={key}>
+              <div className="to-card-main">
+                <i />
+                <i />
+                <i />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <div className="to-empty">
           <ClipboardList size={26} />

@@ -1052,7 +1052,7 @@ export default function TableMenu({
               <button
                 type="button"
                 className="tm-primary"
-                onClick={sendRequest}
+                onClick={() => void sendRequest()}
                 disabled={requestBusy}
               >
                 {requestBusy ? "Enviando…" : "Enviar solicitud"}

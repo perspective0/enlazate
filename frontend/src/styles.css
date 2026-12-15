@@ -362,6 +362,8 @@ footer .brand {
     border: 1px solid #d7dde3;
     border-radius: 5px;
     padding: 13px 14px;
+    background: #fff;
+    color: #0c233f;
     font: inherit;
     outline: none
 }
@@ -2139,5 +2141,59 @@ code {
     }
     .not-found-main h1 {
         font-size: 30px
+    }
+}
+
+/* Panel del equipo y Equipo: avisos y cargas compartidos */
+.staff-alert {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 16px
+}
+
+.staff-alert .button {
+    flex: none;
+    padding: 8px 12px;
+    font-size: 12px
+}
+
+.st-skeleton {
+    position: relative;
+    overflow: hidden;
+    pointer-events: none
+}
+
+.st-skeleton i {
+    display: block;
+    height: 12px;
+    border-radius: 6px;
+    background: #e8eef3
+}
+
+.st-skeleton i + i {
+    margin-top: 10px
+}
+
+.st-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+    animation: st-shimmer 1.2s ease-in-out infinite
+}
+
+@keyframes st-shimmer {
+    to {
+        transform: translateX(100%)
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .st-skeleton::after {
+        animation: none
     }
 }

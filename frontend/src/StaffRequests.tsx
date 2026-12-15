@@ -68,6 +68,7 @@ export default function StaffRequests({
   pageId,
   onPageChange,
   canSwitch,
+  onBadge,
 }: {
   api: string;
   csrf?: string;
@@ -75,6 +76,7 @@ export default function StaffRequests({
   pageId: number | null;
   onPageChange: (id: number) => void;
   canSwitch: boolean;
+  onBadge?: (count: number) => void;
 }) {
   const [items, setItems] = useState<StaffRequest[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -120,6 +122,10 @@ export default function StaffRequests({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    onBadge?.(counts.open ?? 0);
+  }, [counts, onBadge]);
 
   useEffect(() => {
     if (!pageId) return;
@@ -200,8 +206,16 @@ export default function StaffRequests({
       </div>
 
       {error && (
-        <div className="alert" role="alert">
-          {error}
+        <div className="alert staff-alert" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <RefreshCw size={14} /> Reintentar
+          </button>
         </div>
       )}
       {notice && (
@@ -231,7 +245,15 @@ export default function StaffRequests({
       </div>
 
       {loading ? (
-        <p className="staff-state">Cargando solicitudes…</p>
+        <div className="sr-list" aria-label="Cargando solicitudes">
+          {[0, 1].map((key) => (
+            <div className="sr-card st-skeleton" key={key}>
+              <i />
+              <i />
+              <i />
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <div className="staff-empty">
           <Bell size={24} />
