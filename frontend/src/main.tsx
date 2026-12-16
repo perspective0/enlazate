@@ -471,6 +471,13 @@ function App() {
   if (path === "/" || path === "/index.html") return <Marketing api={api} />;
   return <NotFound />;
 }
+// Registra el service worker en todo el sitio para que la app se pueda
+// instalar como PWA y abra sin conexión básica.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/staff-sw.js").catch(() => {});
+  });
+}
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>

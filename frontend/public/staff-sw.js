@@ -1,10 +1,109 @@
-// Abre o enfoca el panel del equipo cuando se toca una notificación.
-self.addEventListener("install", () => {
-  self.skipWaiting();
+// Service worker de ENLÁZATE: avisos push del equipo y caché básica PWA.
+const CACHE_NAME = "enlazate-shell-v1";
+const PRECACHE = [
+  "/",
+  "/brand-symbol.png",
+  "/brand-lockup.png",
+  "/favicon.ico",
+  "/favicon-32.png",
+  "/apple-touch-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/manifest.webmanifest",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE))
+      .catch(() => {})
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Caché: navegación con red primero (respaldo en caché sin conexión) y
+// recursos estáticos con caché primero. La API y los archivos subidos nunca
+// se guardan.
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/uploads/") ||
+    url.pathname === "/staff-sw.js"
+  )
+    return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (response && response.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            cache.put("/", response.clone()).catch(() => {});
+          }
+          return response;
+        } catch {
+          const cache = await caches.open(CACHE_NAME);
+          const cached = await cache.match(request, { ignoreSearch: true });
+          if (cached) return cached;
+          const shell = await cache.match("/");
+          if (shell) return shell;
+          return new Response(
+            "<!doctype html><meta charset=\"utf-8\"><title>Sin conexión</title><p>Sin conexión. Vuelve a intentarlo.</p>",
+            { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
+          );
+        }
+      })(),
+    );
+    return;
+  }
+
+  const isStatic =
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/images/") ||
+    url.pathname.startsWith("/muestras/") ||
+    /\.(?:png|jpg|jpeg|webp|svg|ico|css|js|woff2?)$/i.test(url.pathname);
+  if (!isStatic) return;
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
+        return response;
+      } catch {
+        return cached || Response.error();
+      }
+    })(),
+  );
 });
 
 // Avisos enviados por el servidor aunque la pestaña esté cerrada o dormida.
