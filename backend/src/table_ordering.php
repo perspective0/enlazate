@@ -711,21 +711,24 @@ function table_cart_submit(string $slug, string $publicId): never {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $error;
     }
-    if (function_exists('staff_push_notify') && function_exists('staff_push_payload')) {
-        try {
-            $info = $pdo->prepare('SELECT o.order_number, t.label table_label, p.display_name participant_name, (SELECT COALESCE(SUM(i.quantity), 0) FROM table_order_items i WHERE i.order_id = o.id) item_count FROM table_orders o JOIN restaurant_tables t ON t.id = o.table_id LEFT JOIN table_participants p ON p.id = o.participant_id WHERE o.id = ? LIMIT 1');
-            $info->execute([$orderId]);
-            $row = $info->fetch();
-            if ($row) {
-                $count = (int)$row['item_count'];
-                $bodyParts = ['#' . $row['order_number']];
-                if (!empty($row['participant_name'])) $bodyParts[] = (string)$row['participant_name'];
-                $bodyParts[] = $count . ($count === 1 ? ' producto' : ' productos');
-                staff_push_notify((int)$table['page_id'], staff_push_payload('order', (string)$row['table_label'], $bodyParts[0], implode(' · ', array_slice($bodyParts, 1)), '/staff?tab=orders', 'staff-order-' . $orderId));
+    if (function_exists('staff_push_notify') && function_exists('staff_push_payload') && function_exists('after_response')) {
+        // El aviso se envía después de responder: el cliente no espera al servicio de push.
+        after_response(function () use ($pdo, $orderId, $table): void {
+            try {
+                $info = $pdo->prepare('SELECT o.order_number, t.label table_label, p.display_name participant_name, (SELECT COALESCE(SUM(i.quantity), 0) FROM table_order_items i WHERE i.order_id = o.id) item_count FROM table_orders o JOIN restaurant_tables t ON t.id = o.table_id LEFT JOIN table_participants p ON p.id = o.participant_id WHERE o.id = ? LIMIT 1');
+                $info->execute([$orderId]);
+                $row = $info->fetch();
+                if ($row) {
+                    $count = (int)$row['item_count'];
+                    $bodyParts = ['#' . $row['order_number']];
+                    if (!empty($row['participant_name'])) $bodyParts[] = (string)$row['participant_name'];
+                    $bodyParts[] = $count . ($count === 1 ? ' producto' : ' productos');
+                    staff_push_notify((int)$table['page_id'], staff_push_payload('order', (string)$row['table_label'], $bodyParts[0], implode(' · ', array_slice($bodyParts, 1)), '/staff?tab=orders', 'staff-order-' . $orderId));
+                }
+            } catch (Throwable $pushError) {
+                error_log('enlazate push order: ' . $pushError->getMessage());
             }
-        } catch (Throwable $pushError) {
-            error_log('enlazate push order: ' . $pushError->getMessage());
-        }
+        });
     }
     $query = $pdo->prepare('SELECT * FROM table_orders WHERE id = ?');
     $query->execute([$orderId]);
@@ -829,16 +832,19 @@ function table_request_create(string $slug, string $publicId): never {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $error;
     }
-    if (function_exists('staff_push_notify') && function_exists('staff_push_payload')) {
-        try {
-            $action = $type === 'bill' ? 'Pide la cuenta' : ($type === 'close' ? 'Pide cerrar la mesa' : 'Pide asistencia');
-            $primary = $action;
-            if (!empty($participant['display_name'])) $primary .= ' · ' . $participant['display_name'];
-            if ($note !== null && trim((string)$note) !== '') $primary .= ' · “' . trim((string)$note) . '”';
-            staff_push_notify((int)$table['page_id'], staff_push_payload('request', (string)$table['label'], $primary, '', '/staff?tab=requests', 'staff-request-' . $id));
-        } catch (Throwable $pushError) {
-            error_log('enlazate push request: ' . $pushError->getMessage());
-        }
+    if (function_exists('staff_push_notify') && function_exists('staff_push_payload') && function_exists('after_response')) {
+        // El aviso se envía después de responder: el cliente no espera al servicio de push.
+        after_response(function () use ($table, $id, $type, $participant, $note): void {
+            try {
+                $action = $type === 'bill' ? 'Pide la cuenta' : ($type === 'close' ? 'Pide cerrar la mesa' : 'Pide asistencia');
+                $primary = $action;
+                if (!empty($participant['display_name'])) $primary .= ' · ' . $participant['display_name'];
+                if ($note !== null && trim((string)$note) !== '') $primary .= ' · “' . trim((string)$note) . '”';
+                staff_push_notify((int)$table['page_id'], staff_push_payload('request', (string)$table['label'], $primary, '', '/staff?tab=requests', 'staff-request-' . $id));
+            } catch (Throwable $pushError) {
+                error_log('enlazate push request: ' . $pushError->getMessage());
+            }
+        });
     }
     $query = $pdo->prepare('SELECT r.*, p.display_name participant_name FROM table_requests r LEFT JOIN table_participants p ON p.id = r.participant_id WHERE r.id = ?');
     $query->execute([$id]);

@@ -61,7 +61,32 @@ function db(): PDO {
     }
     return $pdo;
 }
-function json_response(mixed $data, int $status=200): never { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES); exit; }
+// Tareas lentas que se ejecutan después de enviar la respuesta (avisos push).
+$GLOBALS['after_response_callbacks'] = [];
+function after_response(callable $callback): void { $GLOBALS['after_response_callbacks'][] = $callback; }
+register_shutdown_function(function (): void {
+    if (empty($GLOBALS['after_response_callbacks'])) return;
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    foreach ($GLOBALS['after_response_callbacks'] as $callback) {
+        try { $callback(); } catch (Throwable $error) { error_log('enlazate after_response: ' . $error->getMessage()); }
+    }
+});
+function json_response(mixed $data, int $status=200): never {
+    http_response_code($status);
+    $out = (string)json_encode($data, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+    $pending = !empty($GLOBALS['after_response_callbacks']);
+    // Con longitud fija el cliente sabe que la respuesta terminó y no espera
+    // a que avance el envío del aviso en segundo plano.
+    if ($pending) header('Content-Length: ' . strlen($out));
+    echo $out;
+    if ($pending) {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        while (ob_get_level() > 0) ob_end_flush();
+        flush();
+    }
+    exit;
+}
 function body(): array { $data=json_decode(file_get_contents('php://input'), true); return is_array($data) ? $data : []; }
 // Siempre se consulta la base: un acceso desactivado o con otro rol pierde su
 // sesión abierta en la siguiente petición.

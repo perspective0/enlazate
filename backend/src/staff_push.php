@@ -93,7 +93,7 @@ function staff_push_notify(int $pageId, array $payload): void {
         $webPush = new \Minishlink\WebPush\WebPush(
             ['VAPID' => ['subject' => $subject, 'publicKey' => $keys['public'], 'privateKey' => $keys['private']]],
             ['TTL' => 3600, 'urgency' => 'high'],
-            new \GuzzleHttp\Client(['timeout' => 4, 'connect_timeout' => 2])
+            new \GuzzleHttp\Client(['timeout' => 2, 'connect_timeout' => 1])
         );
         $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($body === false) return;
