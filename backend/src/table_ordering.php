@@ -664,9 +664,10 @@ function table_cart_submit(string $slug, string $publicId): never {
                 'line_total_dop' => $lineTotal,
             ];
         }
-        $insert = $pdo->prepare('INSERT INTO table_orders (order_number, page_id, table_id, session_id, cart_id, participant_id, mode, status, subtotal_dop, total_dop, notes, confirmed_by_participant_id, confirmed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insert =         $pdo->prepare('INSERT INTO table_orders (order_number, page_id, table_id, session_id, cart_id, participant_id, mode, status, subtotal_dop, total_dop, notes, confirmed_by_participant_id, confirmed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $orderNumber = table_order_number($pdo);
         $insert->execute([
-            table_order_number($pdo),
+            $orderNumber,
             (int)$table['page_id'],
             (int)$table['id'],
             (int)$session['id'],
@@ -709,6 +710,22 @@ function table_cart_submit(string $slug, string $publicId): never {
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $error;
+    }
+    if (function_exists('staff_push_notify') && function_exists('staff_push_payload')) {
+        try {
+            $info = $pdo->prepare('SELECT o.order_number, t.label table_label, p.display_name participant_name, (SELECT COALESCE(SUM(i.quantity), 0) FROM table_order_items i WHERE i.order_id = o.id) item_count FROM table_orders o JOIN restaurant_tables t ON t.id = o.table_id LEFT JOIN table_participants p ON p.id = o.participant_id WHERE o.id = ? LIMIT 1');
+            $info->execute([$orderId]);
+            $row = $info->fetch();
+            if ($row) {
+                $count = (int)$row['item_count'];
+                $bodyParts = ['#' . $row['order_number']];
+                if (!empty($row['participant_name'])) $bodyParts[] = (string)$row['participant_name'];
+                $bodyParts[] = $count . ($count === 1 ? ' producto' : ' productos');
+                staff_push_notify((int)$table['page_id'], staff_push_payload('order', (string)$row['table_label'], $bodyParts[0], implode(' · ', array_slice($bodyParts, 1)), '/staff?tab=orders', 'staff-order-' . $orderId));
+            }
+        } catch (Throwable $pushError) {
+            error_log('enlazate push order: ' . $pushError->getMessage());
+        }
     }
     $query = $pdo->prepare('SELECT * FROM table_orders WHERE id = ?');
     $query->execute([$orderId]);
@@ -811,6 +828,17 @@ function table_request_create(string $slug, string $publicId): never {
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $error;
+    }
+    if (function_exists('staff_push_notify') && function_exists('staff_push_payload')) {
+        try {
+            $action = $type === 'bill' ? 'Pide la cuenta' : ($type === 'close' ? 'Pide cerrar la mesa' : 'Pide asistencia');
+            $primary = $action;
+            if (!empty($participant['display_name'])) $primary .= ' · ' . $participant['display_name'];
+            if ($note !== null && trim((string)$note) !== '') $primary .= ' · “' . trim((string)$note) . '”';
+            staff_push_notify((int)$table['page_id'], staff_push_payload('request', (string)$table['label'], $primary, '', '/staff?tab=requests', 'staff-request-' . $id));
+        } catch (Throwable $pushError) {
+            error_log('enlazate push request: ' . $pushError->getMessage());
+        }
     }
     $query = $pdo->prepare('SELECT r.*, p.display_name participant_name FROM table_requests r LEFT JOIN table_participants p ON p.id = r.participant_id WHERE r.id = ?');
     $query->execute([$id]);

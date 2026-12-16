@@ -7,6 +7,44 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Avisos enviados por el servidor aunque la pestaña esté cerrada o dormida.
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = {};
+  }
+  const title = typeof payload.title === "string" && payload.title ? payload.title : "ENLÁZATE";
+  const options = {
+    body: typeof payload.body === "string" ? payload.body : "",
+    icon: "/brand-symbol.png",
+    badge: "/brand-symbol.png",
+    tag: typeof payload.tag === "string" && payload.tag ? payload.tag : "staff-notify",
+    data: {
+      url:
+        typeof payload.url === "string" && payload.url.startsWith("/staff")
+          ? payload.url
+          : "/staff?tab=orders",
+    },
+  };
+  event.waitUntil(
+    (async () => {
+      // Si el panel está abierto y a la vista, ya suena y actualiza sus
+      // contadores; no hace falta una notificación del sistema.
+      const list = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const visible = list.some(
+        (client) => client.visibilityState === "visible" && client.focused,
+      );
+      if (visible) return;
+      await self.registration.showNotification(title, options);
+    })(),
+  );
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};

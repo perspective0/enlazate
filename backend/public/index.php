@@ -3,6 +3,8 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH) ?: '/'; $method=$_SERVER['REQUEST_METHOD']; if($path==='/api/auth/login'&&$method==='POST')rate_limit('login:'.($_SERVER['REMOTE_ADDR']??'unknown'),5,900);
 require dirname(__DIR__).'/src/table_ordering.php';
+require dirname(__DIR__).'/src/staff_push.php';
+staff_push_routes($path,$method);
 table_routes($path,$method);
 require dirname(__DIR__).'/src/team.php';
 team_routes($path,$method);

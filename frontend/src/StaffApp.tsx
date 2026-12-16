@@ -74,6 +74,16 @@ function notificationPermission(): NotificationPermission | "unsupported" {
   return "Notification" in window ? Notification.permission : "unsupported";
 }
 
+function urlBase64ToUint8Array(value: string) {
+  const padding = "=".repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const bytes = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index += 1)
+    bytes[index] = raw.charCodeAt(index);
+  return bytes;
+}
+
 // Muestra una notificación del sistema. En móvil usa el service worker, que es
 // la única forma de mostrarlas en Chrome para Android.
 async function showStaffNotification(
@@ -439,7 +449,84 @@ export default function StaffApp({ api }: { api: string }) {
     }
   };
 
+  // Suscribe este dispositivo a las notificaciones push del servidor. Así el
+  // aviso llega aunque el navegador duerma la pestaña o el worker.
+  useEffect(() => {
+    if (
+      !session?.authenticated ||
+      !pageId ||
+      notifyPermission !== "granted"
+    )
+      return;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    let active = true;
+    const run = async () => {
+      try {
+        const key = await request<{ enabled: boolean; publicKey?: string | null }>(
+          api,
+          "/api/staff/push/key",
+        );
+        if (!active || !key.enabled || !key.publicKey) return;
+        const registration = await navigator.serviceWorker.register(
+          "/staff-sw.js",
+        );
+        await navigator.serviceWorker.ready;
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(key.publicKey),
+          });
+        }
+        if (!active) return;
+        const data = subscription.toJSON();
+        if (!data.endpoint || !data.keys?.p256dh || !data.keys?.auth) return;
+        await request(api, "/api/staff/push/subscribe", {
+          method: "POST",
+          headers: session.csrf ? { "X-CSRF-Token": session.csrf } : {},
+          body: JSON.stringify({
+            page_id: pageId,
+            subscription: {
+              endpoint: data.endpoint,
+              keys: { p256dh: data.keys.p256dh, auth: data.keys.auth },
+            },
+          }),
+        });
+      } catch {
+        /* si el push falla o no está soportado, queda el sondeo normal */
+      }
+    };
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [
+    api,
+    pageId,
+    notifyPermission,
+    session?.authenticated,
+    session?.csrf,
+  ]);
+
   const logout = async () => {
+    try {
+      if ("serviceWorker" in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const subscription = await registration?.pushManager.getSubscription();
+        if (subscription) {
+          await request(api, "/api/staff/push/unsubscribe", {
+            method: "POST",
+            headers: session?.csrf
+              ? { "X-CSRF-Token": session.csrf }
+              : {},
+            body: JSON.stringify({ endpoint: subscription.endpoint }),
+          }).catch(() => {});
+          await subscription.unsubscribe().catch(() => {});
+        }
+      }
+    } catch {
+      /* sin suscripción que quitar */
+    }
     await request(api, "/api/auth/logout", { method: "POST" }).catch(() => {});
     setSession({ authenticated: false });
   };
