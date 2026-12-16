@@ -100,6 +100,13 @@ async function showStaffNotification(
     badge: "/brand-symbol.png",
     tag,
     data: { url },
+    // Notificación del sistema con sonido y vibración, como la de otras apps.
+    silent: false,
+    vibrate: [300, 100, 300],
+    requireInteraction: true,
+    lang: "es",
+    dir: "auto",
+    timestamp: Date.now(),
   };
   try {
     if ("serviceWorker" in navigator) {
@@ -324,7 +331,7 @@ export default function StaffApp({ api }: { api: string }) {
       setNotifyPermission(result);
       if (result === "granted") {
         setNotifyDismissed(false);
-        setNotifyNotice("Avisos del navegador activados.");
+        setNotifyNotice("Notificaciones del sistema activadas.");
         if ("serviceWorker" in navigator)
           await navigator.serviceWorker
             .register("/staff-sw.js")
@@ -332,7 +339,7 @@ export default function StaffApp({ api }: { api: string }) {
         window.setTimeout(() => setNotifyNotice(""), 6000);
       }
     } catch {
-      setNotifyNotice("No se pudieron activar los avisos del navegador.");
+      setNotifyNotice("No se pudieron activar las notificaciones del sistema.");
       window.setTimeout(() => setNotifyNotice(""), 6000);
     }
   };
@@ -392,13 +399,14 @@ export default function StaffApp({ api }: { api: string }) {
         seen.requestsReady = true;
       }
       if (newOrders.length === 0 && newRequests.length === 0) return;
-      playAlert();
-      if (
-        !("Notification" in window) ||
-        Notification.permission !== "granted"
-      )
+      const canNotify =
+        "Notification" in window && Notification.permission === "granted";
+      // Si el navegador no deja mostrar la notificación del sistema, suena el
+      // aviso de la página como respaldo.
+      if (!canNotify) {
+        playAlert();
         return;
-      if (!document.hidden && document.hasFocus()) return;
+      }
       for (const order of newOrders) {
         void showStaffNotification(
           `Nuevo pedido · ${order.table_label}`,
@@ -422,7 +430,7 @@ export default function StaffApp({ api }: { api: string }) {
         );
       }
     };
-    worker.postMessage({ type: "start", api, pageId, intervalMs: 10000 });
+    worker.postMessage({ type: "start", api, pageId, intervalMs: 6000 });
     return () => {
       active = false;
       worker.postMessage({ type: "stop" });
@@ -742,14 +750,14 @@ export default function StaffApp({ api }: { api: string }) {
           <div
             className="staff-notify-bar"
             role="region"
-            aria-label="Avisos del navegador"
+            aria-label="Notificaciones del sistema"
           >
             <BellRing size={15} />
             <div className="staff-notify-copy">
-              <strong>Avisos del navegador</strong>
+              <strong>Notificaciones del sistema</strong>
               <span>
-                Recibe pedidos y solicitudes aunque la pestaña esté en segundo
-                plano.
+                Recibe pedidos y solicitudes con sonido, aunque la pestaña esté
+                en segundo plano o cerrada.
               </span>
             </div>
             <button
@@ -757,7 +765,7 @@ export default function StaffApp({ api }: { api: string }) {
               className="button staff-notify-enable"
               onClick={() => void enableNotifications()}
             >
-              Activar avisos
+              Activar notificaciones
             </button>
             <button
               type="button"
@@ -776,8 +784,8 @@ export default function StaffApp({ api }: { api: string }) {
           <div className="staff-notify-bar blocked" role="status">
             <BellRing size={15} />
             <span>
-              Los avisos del navegador están bloqueados. Permítelos en los
-              ajustes del sitio para recibirlos.
+              Las notificaciones están bloqueadas. Permítelas en los ajustes
+              del sitio para recibirlas.
             </span>
             <button
               type="button"

@@ -126,22 +126,18 @@ self.addEventListener("push", (event) => {
           ? payload.url
           : "/staff?tab=orders",
     },
+    // Notificación nativa del sistema: suena, vibra y permanece visible
+    // hasta que el equipo la toque. Se muestra siempre, aunque el panel esté
+    // abierto, para que el aviso no se pierda.
+    silent: false,
+    vibrate: [300, 100, 300],
+    requireInteraction: true,
+    renotify: true,
+    lang: "es",
+    dir: "auto",
+    timestamp: Date.now(),
   };
-  event.waitUntil(
-    (async () => {
-      // Si el panel está abierto y a la vista, ya suena y actualiza sus
-      // contadores; no hace falta una notificación del sistema.
-      const list = await self.clients.matchAll({
-        type: "window",
-        includeUncontrolled: true,
-      });
-      const visible = list.some(
-        (client) => client.visibilityState === "visible" && client.focused,
-      );
-      if (visible) return;
-      await self.registration.showNotification(title, options);
-    })(),
-  );
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", (event) => {

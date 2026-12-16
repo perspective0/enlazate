@@ -255,10 +255,15 @@ function table_current_participant(PDO $pdo, array $table, bool $touch = false):
         return null;
     }
     if ($touch) {
-        $pdo->prepare('UPDATE table_participants SET last_activity_at = ?, expires_at = ? WHERE id = ?')->execute([table_now(), table_expiry_at(), (int)$participant['id']]);
-        $fresh = $pdo->prepare('SELECT * FROM table_participants WHERE id = ?');
-        $fresh->execute([(int)$participant['id']]);
-        $participant = $fresh->fetch() ?: $participant;
+        // Con el sondeo en vivo no hace falta escribir en cada petición: se
+        // renueva la actividad como máximo cada 15 segundos.
+        $last = strtotime((string)$participant['last_activity_at']);
+        if ($last === false || $last <= time() - 15) {
+            $pdo->prepare('UPDATE table_participants SET last_activity_at = ?, expires_at = ? WHERE id = ?')->execute([table_now(), table_expiry_at(), (int)$participant['id']]);
+            $fresh = $pdo->prepare('SELECT * FROM table_participants WHERE id = ?');
+            $fresh->execute([(int)$participant['id']]);
+            $participant = $fresh->fetch() ?: $participant;
+        }
     }
     return $participant;
 }
@@ -851,11 +856,15 @@ function table_request_create(string $slug, string $publicId): never {
     json_response(['request' => table_request_payload($query->fetch()), 'duplicate' => false], 201);
 }
 
-function table_client_requests(string $slug, string $publicId): never {
-    [$pdo, , $session, $participant] = table_client_context($slug, $publicId);
+function table_client_requests_payload(PDO $pdo, array $session, array $participant): array {
     $query = $pdo->prepare("SELECT r.*, p.display_name participant_name FROM table_requests r LEFT JOIN table_participants p ON p.id = r.participant_id WHERE r.session_id = ? AND r.status IN ('open','attended') AND (r.scope = 'shared' OR r.participant_id = ?) ORDER BY r.created_at DESC, r.id DESC LIMIT 20");
     $query->execute([(int)$session['id'], (int)$participant['id']]);
-    json_response(['requests' => array_map('table_request_payload', $query->fetchAll())]);
+    return array_map('table_request_payload', $query->fetchAll());
+}
+
+function table_client_requests(string $slug, string $publicId): never {
+    [$pdo, , $session, $participant] = table_client_context($slug, $publicId);
+    json_response(['requests' => table_client_requests_payload($pdo, $session, $participant)]);
 }
 
 // Resumen informativo de consumos. No es una factura ni procesa pagos.
@@ -1253,8 +1262,8 @@ function table_admin_order_cancel(int $pageId, int $orderId, array $admin): neve
 }
 
 // Seguimiento del cliente: pedidos compartidos de la mesa y los propios.
-function table_client_orders(string $slug, string $publicId): never {
-    [$pdo, , $session, $participant] = table_client_context($slug, $publicId);
+// Pedidos visibles para la participación: los compartidos de la mesa y los propios.
+function table_client_orders_payload(PDO $pdo, array $session, array $participant): array {
     $query = $pdo->prepare("SELECT * FROM table_orders WHERE session_id = ? AND (mode = 'shared' OR participant_id = ?) ORDER BY created_at DESC, id DESC LIMIT 50");
     $query->execute([(int)$session['id'], (int)$participant['id']]);
     $orders = [];
@@ -1281,7 +1290,22 @@ function table_client_orders(string $slug, string $publicId): never {
             'history' => $historyQuery->fetchAll(),
         ];
     }
-    json_response(['orders' => $orders]);
+    return $orders;
+}
+
+function table_client_orders(string $slug, string $publicId): never {
+    [$pdo, , $session, $participant] = table_client_context($slug, $publicId);
+    json_response(['orders' => table_client_orders_payload($pdo, $session, $participant)]);
+}
+
+// Sondeo en vivo: pedidos y solicitudes en una sola petición, para que el
+// cliente vea los cambios del equipo sin refrescar la página.
+function table_client_live(string $slug, string $publicId): never {
+    [$pdo, , $session, $participant] = table_client_context($slug, $publicId);
+    json_response([
+        'orders' => table_client_orders_payload($pdo, $session, $participant),
+        'requests' => table_client_requests_payload($pdo, $session, $participant),
+    ]);
 }
 
 function table_routes(string $path, string $method): void {
@@ -1317,7 +1341,7 @@ function table_routes(string $path, string $method): void {
         json_response(['message' => 'Método no permitido'], 405);
     }
 
-    if (preg_match('#^/api/table/([a-z0-9-]+)/([A-Za-z0-9]{10})(/cart(?:/items(?:/(\d+))?|/submit)?|/orders|/requests|/bill|/session|/me|/recover)?/?$#', $path, $match)) {
+    if (preg_match('#^/api/table/([a-z0-9-]+)/([A-Za-z0-9]{10})(/cart(?:/items(?:/(\d+))?|/submit)?|/orders|/requests|/live|/bill|/session|/me|/recover)?/?$#', $path, $match)) {
         $slug = $match[1];
         $code = $match[2];
         $action = $match[3] ?? '';
@@ -1345,6 +1369,7 @@ function table_routes(string $path, string $method): void {
             }
             if ($action === '/cart/submit' && $method === 'POST') table_cart_submit($slug, $code);
             if ($action === '/orders' && $method === 'GET') table_client_orders($slug, $code);
+            if ($action === '/live' && $method === 'GET') table_client_live($slug, $code);
             if ($action === '/requests' && $method === 'GET') table_client_requests($slug, $code);
             if ($action === '/bill' && $method === 'GET') table_client_bill($slug, $code);
             if ($action === '/requests' && $method === 'POST') table_request_create($slug, $code);

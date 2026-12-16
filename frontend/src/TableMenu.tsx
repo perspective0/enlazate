@@ -318,10 +318,26 @@ export default function TableMenu({
     };
   }, [base, storageKey]);
 
+  // Pide pedidos y solicitudes juntos para actualizar la pantalla en vivo.
+  const loadLive = useCallback(async () => {
+    try {
+      const payload = await call<{ orders: Order[]; requests: TableRequest[] }>(
+        `${base}/live`,
+        {},
+        readToken(storageKey),
+      );
+      setOrders(payload.orders || []);
+      setRequests(payload.requests || []);
+    } catch {
+      /* el seguimiento se reintenta en el próximo ciclo */
+    }
+  }, [base, storageKey]);
+
   // Mantiene la sesión y el seguimiento al día mientras la mesa está abierta.
+  // Los pedidos y solicitudes se refrescan cada 4 s, sin recargar la página.
   useEffect(() => {
     if (!data?.me) return;
-    const timer = window.setInterval(() => {
+    const refreshSession = () => {
       load(true).catch((reason) => {
         // Solo una respuesta 401 significa caducidad. Un fallo de red se reintenta.
         if (!(reason instanceof ApiError) || reason.status !== 401) return;
@@ -329,11 +345,22 @@ export default function TableMenu({
         setData((current) => (current ? { ...current, me: null } : current));
         setNotice("Tu participación caducó por inactividad. Entra otra vez.");
       });
-      loadOrders();
-      loadRequests();
-    }, 15000);
-    return () => window.clearInterval(timer);
-  }, [data?.me, load, loadOrders, loadRequests, storageKey]);
+    };
+    const liveTimer = window.setInterval(() => void loadLive(), 4000);
+    const sessionTimer = window.setInterval(refreshSession, 20000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadLive();
+        refreshSession();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(liveTimer);
+      window.clearInterval(sessionTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [data?.me?.public_id, load, loadLive, storageKey]);
 
   const meId = data?.me?.public_id || "";
 
