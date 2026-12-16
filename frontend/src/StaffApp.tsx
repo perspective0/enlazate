@@ -2,10 +2,12 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   Armchair,
   Bell,
+  BellRing,
   ClipboardList,
   LogOut,
   RefreshCw,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import TableOrders from "./TableOrders";
 import StaffRequests from "./StaffRequests";
@@ -38,6 +40,79 @@ async function request<T>(
 }
 
 type PageOption = { id: number; title: string; slug: string; page_type: string };
+type StaffTab = "orders" | "requests" | "tables";
+type NotifyOrder = {
+  id: number;
+  order_number: string;
+  table_label: string;
+  participant_name: string | null;
+  item_count: number;
+};
+type NotifyRequest = {
+  id: number;
+  type: "assistance" | "bill" | "close";
+  table_label: string;
+  participant_name: string | null;
+  note: string | null;
+};
+type SnapshotMessage = {
+  type: "snapshot";
+  pageId: number;
+  tables: { session_public_id: string | null }[] | null;
+  orders: NotifyOrder[] | null;
+  ordersActive: number | null;
+  requests: NotifyRequest[] | null;
+  requestsOpen: number | null;
+};
+
+function readInitialTab(): StaffTab {
+  const value = new URLSearchParams(window.location.search).get("tab");
+  return value === "requests" || value === "tables" ? value : "orders";
+}
+
+function notificationPermission(): NotificationPermission | "unsupported" {
+  return "Notification" in window ? Notification.permission : "unsupported";
+}
+
+// Muestra una notificación del sistema. En móvil usa el service worker, que es
+// la única forma de mostrarlas en Chrome para Android.
+async function showStaffNotification(
+  title: string,
+  body: string,
+  url: string,
+  tag: string,
+) {
+  if (!("Notification" in window) || Notification.permission !== "granted")
+    return;
+  const options: NotificationOptions = {
+    body,
+    icon: "/brand-symbol.png",
+    badge: "/brand-symbol.png",
+    tag,
+    data: { url },
+  };
+  try {
+    if ("serviceWorker" in navigator) {
+      const registration = await navigator.serviceWorker.register(
+        "/staff-sw.js",
+      );
+      await registration.showNotification(title, options);
+      return;
+    }
+  } catch {
+    /* intenta con la API directa */
+  }
+  try {
+    const notification = new Notification(title, options);
+    notification.onclick = () => {
+      window.focus();
+      window.location.assign(url);
+      notification.close();
+    };
+  } catch {
+    /* el panel sigue con el sonido y los contadores */
+  }
+}
 
 export default function StaffApp({ api }: { api: string }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -46,7 +121,7 @@ export default function StaffApp({ api }: { api: string }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"orders" | "requests" | "tables">("orders");
+  const [tab, setTab] = useState<StaffTab>(readInitialTab);
   const [pagesState, setPagesState] = useState<{
     assigned: number | null;
     items: PageOption[];
@@ -55,6 +130,17 @@ export default function StaffApp({ api }: { api: string }) {
   const [pagesError, setPagesError] = useState("");
   const [pagesAttempt, setPagesAttempt] = useState(0);
   const [alerts, setAlerts] = useState({ orders: 0, requests: 0, tables: 0 });
+  const [notifyPermission, setNotifyPermission] = useState<
+    NotificationPermission | "unsupported"
+  >(notificationPermission);
+  const [notifyDismissed, setNotifyDismissed] = useState(() => {
+    try {
+      return window.sessionStorage.getItem("staffNotifyDismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [notifyNotice, setNotifyNotice] = useState("");
   const audioRef = useRef<AudioContext | null>(null);
 
   const setOrdersBadge = useCallback(
@@ -173,44 +259,164 @@ export default function StaffApp({ api }: { api: string }) {
     };
   }, [api, session?.authenticated, pagesAttempt]);
 
-  // Revisa mesas cada 10 s: actualiza los contadores y suena si llega algo nuevo.
+  // Mantiene el permiso de notificaciones al día si el equipo lo cambia en
+  // los ajustes del navegador.
+  useEffect(() => {
+    if (!("Notification" in window)) return;
+    const sync = () => setNotifyPermission(Notification.permission);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+
+  // Registra el service worker y escucha cuando se toca una notificación.
+  useEffect(() => {
+    if (session?.authenticated && "serviceWorker" in navigator)
+      navigator.serviceWorker.register("/staff-sw.js").catch(() => {});
+  }, [session?.authenticated]);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; tab?: string } | null;
+      if (
+        data?.type === "staff-tab" &&
+        (data.tab === "orders" ||
+          data.tab === "requests" ||
+          data.tab === "tables")
+      )
+        setTab(data.tab);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, []);
+
+  const dismissNotify = () => {
+    try {
+      window.sessionStorage.setItem("staffNotifyDismissed", "1");
+    } catch {
+      /* sin almacenamiento, solo oculta en esta vista */
+    }
+    setNotifyDismissed(true);
+  };
+
+  const enableNotifications = async () => {
+    if (!("Notification" in window)) return;
+    try {
+      const result =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+      setNotifyPermission(result);
+      if (result === "granted") {
+        setNotifyDismissed(false);
+        setNotifyNotice("Avisos del navegador activados.");
+        if ("serviceWorker" in navigator)
+          await navigator.serviceWorker
+            .register("/staff-sw.js")
+            .catch(() => {});
+        window.setTimeout(() => setNotifyNotice(""), 6000);
+      }
+    } catch {
+      setNotifyNotice("No se pudieron activar los avisos del navegador.");
+      window.setTimeout(() => setNotifyNotice(""), 6000);
+    }
+  };
+
+  // El worker revisa mesas, pedidos y solicitudes cada 10 s. Actualiza los
+  // contadores, suena si llega algo nuevo y muestra notificaciones del sistema
+  // cuando la pestaña no está a la vista.
   useEffect(() => {
     if (!session?.authenticated || pagesState === null || !pageId) return;
     let active = true;
-    let lastPending: number | null = null;
-    const refresh = async () => {
-      try {
-        const data = await request<{
-          items: {
-            session_public_id: string | null;
-            open_orders: number;
-            open_requests: number;
-          }[];
-        }>(api, `/api/staff/tables?page_id=${pageId}`);
-        if (!active) return;
-        const items = data.items || [];
-        const orders = items.reduce(
-          (total, table) => total + (table.open_orders || 0),
-          0,
+    const seen = {
+      orders: new Set<number>(),
+      requests: new Set<number>(),
+      ordersReady: false,
+      requestsReady: false,
+    };
+    const worker = new Worker(
+      new URL("./staffNotifyWorker.ts", import.meta.url),
+      { type: "module" },
+    );
+    worker.onmessage = (event: MessageEvent<SnapshotMessage>) => {
+      if (!active) return;
+      const data = event.data;
+      if (!data || data.type !== "snapshot" || data.pageId !== pageId) return;
+      setAlerts((current) => {
+        const next = { ...current };
+        if (data.tables)
+          next.tables = data.tables.filter(
+            (table) => table.session_public_id,
+          ).length;
+        if (data.orders)
+          next.orders = data.ordersActive ?? data.orders.length;
+        if (data.requests)
+          next.requests = data.requestsOpen ?? data.requests.length;
+        return next.orders === current.orders &&
+          next.requests === current.requests &&
+          next.tables === current.tables
+          ? current
+          : next;
+      });
+      const newOrders: NotifyOrder[] = [];
+      const newRequests: NotifyRequest[] = [];
+      if (data.orders) {
+        if (seen.ordersReady)
+          newOrders.push(
+            ...data.orders.filter((order) => !seen.orders.has(order.id)),
+          );
+        seen.orders = new Set(data.orders.map((order) => order.id));
+        seen.ordersReady = true;
+      }
+      if (data.requests) {
+        if (seen.requestsReady)
+          newRequests.push(
+            ...data.requests.filter((item) => !seen.requests.has(item.id)),
+          );
+        seen.requests = new Set(data.requests.map((item) => item.id));
+        seen.requestsReady = true;
+      }
+      if (newOrders.length === 0 && newRequests.length === 0) return;
+      playAlert();
+      if (
+        !("Notification" in window) ||
+        Notification.permission !== "granted"
+      )
+        return;
+      if (!document.hidden && document.hasFocus()) return;
+      for (const order of newOrders) {
+        void showStaffNotification(
+          `Nuevo pedido · ${order.table_label}`,
+          `#${order.order_number}${order.participant_name ? ` · ${order.participant_name}` : ""} · ${order.item_count} ${order.item_count === 1 ? "producto" : "productos"}`,
+          "/staff?tab=orders",
+          `staff-order-${order.id}`,
         );
-        const requests = items.reduce(
-          (total, table) => total + (table.open_requests || 0),
-          0,
+      }
+      for (const item of newRequests) {
+        const action =
+          item.type === "bill"
+            ? "Pide la cuenta"
+            : item.type === "close"
+              ? "Pide cerrar la mesa"
+              : "Pide asistencia";
+        void showStaffNotification(
+          `Nueva solicitud · ${item.table_label}`,
+          `${action}${item.participant_name ? ` · ${item.participant_name}` : ""}${item.note ? ` · “${item.note}”` : ""}`,
+          "/staff?tab=requests",
+          `staff-request-${item.id}`,
         );
-        const tables = items.filter((table) => table.session_public_id).length;
-        setAlerts({ orders, requests, tables });
-        const pending = orders + requests;
-        if (lastPending !== null && pending > lastPending) playAlert();
-        lastPending = pending;
-      } catch {
-        /* sin conexión: se conserva lo último que se mostró */
       }
     };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 10000);
+    worker.postMessage({ type: "start", api, pageId, intervalMs: 10000 });
     return () => {
       active = false;
-      window.clearInterval(timer);
+      worker.postMessage({ type: "stop" });
+      worker.terminate();
     };
   }, [api, session?.authenticated, pagesState === null, pageId, playAlert]);
 
@@ -437,6 +643,66 @@ export default function StaffApp({ api }: { api: string }) {
           </button>
         </nav>
       </div>
+      {notifyNotice && (
+        <div className="staff-notify-bar active" role="status">
+          <BellRing size={15} />
+          <span>{notifyNotice}</span>
+        </div>
+      )}
+      {!notifyNotice &&
+        notifyPermission === "default" &&
+        !notifyDismissed && (
+          <div
+            className="staff-notify-bar"
+            role="region"
+            aria-label="Avisos del navegador"
+          >
+            <BellRing size={15} />
+            <div className="staff-notify-copy">
+              <strong>Avisos del navegador</strong>
+              <span>
+                Recibe pedidos y solicitudes aunque la pestaña esté en segundo
+                plano.
+              </span>
+            </div>
+            <button
+              type="button"
+              className="button staff-notify-enable"
+              onClick={() => void enableNotifications()}
+            >
+              Activar avisos
+            </button>
+            <button
+              type="button"
+              className="staff-notify-close"
+              onClick={dismissNotify}
+              aria-label="Ahora no"
+              title="Ahora no"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+      {!notifyNotice &&
+        notifyPermission === "denied" &&
+        !notifyDismissed && (
+          <div className="staff-notify-bar blocked" role="status">
+            <BellRing size={15} />
+            <span>
+              Los avisos del navegador están bloqueados. Permítelos en los
+              ajustes del sitio para recibirlos.
+            </span>
+            <button
+              type="button"
+              className="staff-notify-close"
+              onClick={dismissNotify}
+              aria-label="Cerrar aviso"
+              title="Cerrar aviso"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
       <main className="staff-main">
         {tab === "orders" && (
           <TableOrders
