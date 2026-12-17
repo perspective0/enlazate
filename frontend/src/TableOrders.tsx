@@ -201,8 +201,15 @@ export default function TableOrders({
         setDetails((current) => {
           const next = { ...current };
           for (const order of data.items || []) {
-            if (next[order.id] && next[order.id].status !== order.status)
-              delete next[order.id];
+            const cached = next[order.id];
+            if (cached && cached.status !== order.status) {
+              next[order.id] = {
+                ...cached,
+                status: order.status,
+                next_status: order.next_status,
+                updated_at: order.updated_at,
+              };
+            }
           }
           return next;
         });
@@ -228,13 +235,45 @@ export default function TableOrders({
     onBadge?.(counts.active ?? 0);
   }, [counts, onBadge]);
 
+  const loadDetail = useCallback(
+    async (orderId: number, quiet = false) => {
+      if (!pageId) return;
+      try {
+        const data = await request<{ item: Order }>(
+          api,
+          `/api/admin/digital-pages/${pageId}/orders/${orderId}`,
+        );
+        setDetails((current) => ({ ...current, [orderId]: data.item }));
+      } catch (reason) {
+        if (!quiet)
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : "No se pudo cargar el detalle del pedido",
+          );
+      }
+    },
+    [api, pageId],
+  );
+
+  // Los pedidos y el detalle abierto se refrescan cada 6 s para ver los
+  // cambios de estado hechos por otro miembro del equipo. Se pausa si la
+  // pestaña está oculta y se actualiza al volver.
   useEffect(() => {
     if (!pageId) return;
-    const timer = window.setInterval(() => {
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
       void load(true);
-    }, 20000);
-    return () => window.clearInterval(timer);
-  }, [load, pageId]);
+      if (expanded !== null) void loadDetail(expanded, true);
+    };
+    const timer = window.setInterval(refresh, 6000);
+    const onVisible = () => refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [load, loadDetail, pageId, expanded]);
 
   const toggle = async (order: Order) => {
     if (expanded === order.id) {
@@ -242,20 +281,7 @@ export default function TableOrders({
       return;
     }
     setExpanded(order.id);
-    if (details[order.id]) return;
-    try {
-      const data = await request<{ item: Order }>(
-        api,
-        `/api/admin/digital-pages/${pageId}/orders/${order.id}`,
-      );
-      setDetails((current) => ({ ...current, [order.id]: data.item }));
-    } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : "No se pudo cargar el detalle del pedido",
-      );
-    }
+    await loadDetail(order.id);
   };
 
   const advance = async (order: Order) => {

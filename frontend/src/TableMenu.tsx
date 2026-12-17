@@ -346,8 +346,14 @@ export default function TableMenu({
         setNotice("Tu participación caducó por inactividad. Entra otra vez.");
       });
     };
-    const liveTimer = window.setInterval(() => void loadLive(), 4000);
-    const sessionTimer = window.setInterval(refreshSession, 20000);
+    const liveTimer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      void loadLive();
+    }, 4000);
+    const sessionTimer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      refreshSession();
+    }, 20000);
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         void loadLive();

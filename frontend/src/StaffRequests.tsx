@@ -129,10 +129,16 @@ export default function StaffRequests({
 
   useEffect(() => {
     if (!pageId) return;
-    const timer = window.setInterval(() => {
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
       void load(true);
-    }, 20000);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(refresh, 6000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load, pageId]);
 
   const attend = async (item: StaffRequest) => {

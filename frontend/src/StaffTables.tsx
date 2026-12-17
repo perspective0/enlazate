@@ -214,11 +214,17 @@ export default function StaffTables({
 
   useEffect(() => {
     if (!pageId) return;
-    const timer = window.setInterval(() => {
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
       void load(true);
       if (expanded) void loadDetail(expanded);
-    }, 20000);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(refresh, 6000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load, pageId, expanded, loadDetail]);
 
   const toggleDetail = (table: StaffTable) => {
