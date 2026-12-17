@@ -5,11 +5,14 @@ import {
   Copy,
   Download,
   LogOut,
+  Nfc,
   Pencil,
   Plus,
+  Printer,
   QrCode,
   RefreshCw,
   Trash2,
+  Wifi,
   X,
 } from "lucide-react";
 import "./tablemanager.css";
@@ -50,14 +53,45 @@ async function request<T = any>(
   return data as T;
 }
 
+type PosterWifi = {
+  wifi_enabled?: boolean | number | string;
+  wifi_network?: string;
+  wifi_password?: string;
+};
+
+function posterWifiOn(wifi?: PosterWifi) {
+  if (!wifi) return false;
+  const enabled =
+    wifi.wifi_enabled === true ||
+    wifi.wifi_enabled === 1 ||
+    wifi.wifi_enabled === "1";
+  return enabled && Boolean((wifi.wifi_network || "").trim());
+}
+
+function wifiQrValue(network: string, password: string) {
+  const escape = (value: string) =>
+    value
+      .replace(/\\/g, "\\\\")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,")
+      .replace(/:/g, "\\:")
+      .replace(/"/g, '\\"');
+  const security = password ? "WPA" : "nopass";
+  return `WIFI:T:${security};S:${escape(network)};P:${escape(password)};;`;
+}
+
 export default function TableManager({
   api,
   csrf,
   pageId,
+  businessName,
+  wifi,
 }: {
   api: string;
   csrf?: string;
   pageId: number;
+  businessName?: string;
+  wifi?: PosterWifi;
 }) {
   const [items, setItems] = useState<TableRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,7 +100,9 @@ export default function TableManager({
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [copied, setCopied] = useState("");
+  const [poster, setPoster] = useState<TableRow | null>(null);
   const path = `/api/admin/digital-pages/${pageId}/tables`;
+  const wifiReady = posterWifiOn(wifi);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -396,6 +432,19 @@ export default function TableManager({
                   </a>
                   <button
                     type="button"
+                    onClick={() => setPoster(table)}
+                    disabled={!wifiReady}
+                    title={
+                      wifiReady
+                        ? `Cartel imprimible de ${table.label}`
+                        : "Activa el Wi-Fi en Enlaces del negocio y guarda los cambios"
+                    }
+                    aria-label={`Cartel imprimible de ${table.label}`}
+                  >
+                    <Printer size={16} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => update(table, { is_active: table.is_active ? 0 : 1 })}
                     title={table.is_active ? "Desactivar mesa" : "Activar mesa"}
                     aria-label={table.is_active ? "Desactivar mesa" : "Activar mesa"}
@@ -436,6 +485,125 @@ export default function TableManager({
         </ul>
         </>
       )}
+      {poster && wifiReady && (
+        <TablePoster
+          api={api}
+          pageId={pageId}
+          table={poster}
+          businessName={businessName || ""}
+          network={(wifi?.wifi_network || "").trim()}
+          password={wifi?.wifi_password || ""}
+          onClose={() => setPoster(null)}
+        />
+      )}
     </section>
+  );
+}
+
+function TablePoster({
+  api,
+  pageId,
+  table,
+  businessName,
+  network,
+  password,
+  onClose,
+}: {
+  api: string;
+  pageId: number;
+  table: TableRow;
+  businessName: string;
+  network: string;
+  password: string;
+  onClose: () => void;
+}) {
+  const wifiQr = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=10&data=${encodeURIComponent(
+    wifiQrValue(network, password),
+  )}`;
+  const menuLink = `${window.location.origin}${table.link}`;
+  return (
+    <div
+      className="tbl-poster-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Cartel imprimible de ${table.label}`}
+    >
+      <div className="tbl-poster-toolbar">
+        <button type="button" className="button secondary" onClick={onClose}>
+          <X size={15} /> Cerrar
+        </button>
+        <button type="button" className="button" onClick={() => window.print()}>
+          <Printer size={15} /> Imprimir cartel
+        </button>
+      </div>
+      <article className="tbl-poster">
+        <header className="tbl-poster-head">
+          <span className="tbl-poster-brand">ENLÁZATE</span>
+          {businessName && (
+            <h2 className="tbl-poster-business">{businessName}</h2>
+          )}
+          <p className="tbl-poster-table">{table.label}</p>
+        </header>
+        <p className="tbl-poster-lead">
+          Escanea el QR para entrar al <strong>Wi‑Fi</strong>. Luego toca el
+          tag NFC de la mesa para abrir el menú.
+        </p>
+        <section className="tbl-poster-step">
+          <div className="tbl-poster-step-head">
+            <span className="tbl-poster-num">1</span>
+            <div>
+              <h3>
+                <Wifi size={17} /> Conéctate al Wi‑Fi
+              </h3>
+              <p>Escanea este código con la cámara del teléfono.</p>
+            </div>
+          </div>
+          <img
+            className="tbl-poster-qr"
+            src={wifiQr}
+            alt={`Código QR para conectarse a la red ${network}`}
+          />
+          <dl className="tbl-poster-wifi">
+            <div>
+              <dt>Red</dt>
+              <dd>{network}</dd>
+            </div>
+            {password && (
+              <div>
+                <dt>Contraseña</dt>
+                <dd>{password}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+        <section className="tbl-poster-step tbl-poster-nfc-step">
+          <div className="tbl-poster-step-head">
+            <span className="tbl-poster-num">2</span>
+            <div>
+              <h3>
+                <Nfc size={17} /> Abre el menú con NFC
+              </h3>
+              <p>
+                Acerca la parte superior de tu teléfono al tag NFC de la mesa.
+              </p>
+            </div>
+          </div>
+          <div className="tbl-poster-nfc">
+            <span className="tbl-poster-nfc-icon">
+              <Nfc size={42} />
+            </span>
+            <div>
+              <strong>Toca aquí con tu teléfono</strong>
+              <span>Se abrirá el menú de la mesa.</span>
+            </div>
+          </div>
+          <p className="tbl-poster-url">{menuLink}</p>
+        </section>
+        <footer className="tbl-poster-foot">
+          <span>¿No tienes NFC? Pide ayuda a nuestro equipo.</span>
+          <span className="tbl-poster-foot-brand">ENLÁZATE</span>
+        </footer>
+      </article>
+    </div>
   );
 }

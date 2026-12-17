@@ -1407,7 +1407,13 @@ function ManagePage({
             </form>
             <PageAnalytics api={api} pageId={pageId} />
             {isMenu && (
-              <TableManager api={api} csrf={csrf} pageId={pageId} />
+              <TableManager
+                api={api}
+                csrf={csrf}
+                pageId={pageId}
+                businessName={page.title}
+                wifi={businessLinks}
+              />
             )}
             {isMenu && (
               <section className="digital-menu-builder">

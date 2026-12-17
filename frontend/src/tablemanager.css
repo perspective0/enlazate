@@ -265,3 +265,264 @@
 .tm-session-row.open {
   color: #0f8a86;
 }
+
+.tm-table-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.tbl-poster-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: auto;
+  padding: 22px 16px 48px;
+  background: rgba(12, 35, 63, 0.72);
+}
+
+.tbl-poster-toolbar {
+  max-width: 210mm;
+  margin: 0 auto 14px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tbl-poster {
+  width: 210mm;
+  max-width: 100%;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 16mm 18mm;
+  background: #fff;
+  color: #0c233f;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 9mm;
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.tbl-poster-head {
+  text-align: center;
+  display: grid;
+  gap: 4px;
+}
+
+.tbl-poster-brand {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #0f8a86;
+}
+
+.tbl-poster-business {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+  color: #0c233f;
+}
+
+.tbl-poster-table {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #63788c;
+}
+
+.tbl-poster-lead {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #e4f7f5;
+  border: 1px solid #b5e6e2;
+  text-align: center;
+  font-size: 17px;
+  line-height: 1.35;
+  color: #0c233f;
+}
+
+.tbl-poster-step {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 14px 16px;
+  border: 1.5px solid #dbe6ee;
+  border-radius: 16px;
+}
+
+.tbl-poster-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+}
+
+.tbl-poster-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #0c233f;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.tbl-poster-step-head h3 {
+  margin: 2px 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  color: #0c233f;
+}
+
+.tbl-poster-step-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #63788c;
+}
+
+.tbl-poster-qr {
+  width: 170px;
+  height: 170px;
+  display: block;
+  background: #fff;
+}
+
+.tbl-poster-wifi {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 22px;
+  font-size: 13px;
+}
+
+.tbl-poster-wifi div {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.tbl-poster-wifi dt {
+  color: #63788c;
+  font-weight: 600;
+}
+
+.tbl-poster-wifi dd {
+  margin: 0;
+  font-weight: 700;
+  color: #0c233f;
+  word-break: break-word;
+}
+
+.tbl-poster-nfc-step {
+  border-style: dashed;
+}
+
+.tbl-poster-nfc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 22px;
+  border-radius: 14px;
+  background: #f2f7f9;
+  border: 1px solid #dbe6ee;
+  text-align: left;
+}
+
+.tbl-poster-nfc-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #0c233f;
+  color: #fff;
+  flex: none;
+}
+
+.tbl-poster-nfc strong {
+  display: block;
+  font-size: 16px;
+  color: #0c233f;
+}
+
+.tbl-poster-nfc span {
+  font-size: 12.5px;
+  color: #63788c;
+}
+
+.tbl-poster-url {
+  margin: 0;
+  font-size: 10.5px;
+  color: #8898a8;
+  word-break: break-all;
+  text-align: center;
+}
+
+.tbl-poster-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #dbe6ee;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  color: #63788c;
+}
+
+.tbl-poster-foot-brand {
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #0f8a86;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .tbl-poster,
+  .tbl-poster * {
+    visibility: visible !important;
+  }
+
+  .tbl-poster-overlay {
+    position: static;
+    padding: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  .tbl-poster-toolbar {
+    display: none !important;
+  }
+
+  .tbl-poster {
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .tbl-poster-step {
+    break-inside: avoid;
+  }
+}
