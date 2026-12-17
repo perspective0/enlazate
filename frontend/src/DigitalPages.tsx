@@ -49,6 +49,12 @@ type PageFilter =
   | "linktree"
   | "private";
 type PageLink = { label: string; url: string };
+type BusinessLinks = {
+  wifi_enabled?: boolean;
+  wifi_network?: string;
+  wifi_password?: string;
+  links?: PageLink[];
+};
 type PageContent = Record<string, any>;
 type MenuItem = {
   id: number;
@@ -1246,6 +1252,10 @@ function ManagePage({
     : [];
   const setPageLinks = (next: PageLink[]) =>
     setContent((current) => ({ ...current, links: next }));
+  const businessLinks: BusinessLinks =
+    content.business_links && typeof content.business_links === "object"
+      ? (content.business_links as BusinessLinks)
+      : {};
   return (
     <div className="modal-backdrop digital-pages-backdrop digital-manage-backdrop">
       <section
@@ -1353,6 +1363,17 @@ function ManagePage({
                   setContent((current) => ({ ...current, [key]: value }))
                 }
               />
+              {isMenu && (
+                <BusinessLinksEditor
+                  value={businessLinks}
+                  onChange={(next) =>
+                    setContent((current) => ({
+                      ...current,
+                      business_links: next,
+                    }))
+                  }
+                />
+              )}
               {isLinktree && (
                 <LinkListEditor links={pageLinks} onChange={setPageLinks} />
               )}
@@ -2169,6 +2190,165 @@ function LinkListEditor({
       >
         <Plus size={15} /> Añadir enlace
       </button>
+    </section>
+  );
+}
+
+function BusinessLinksEditor({
+  value,
+  onChange,
+}: {
+  value: BusinessLinks;
+  onChange: (next: BusinessLinks) => void;
+}) {
+  const links = Array.isArray(value.links) ? value.links : [];
+  const wifiOn = value.wifi_enabled === true;
+  const setLinks = (next: PageLink[]) => onChange({ ...value, links: next });
+  const update = (index: number, key: keyof PageLink, val: string) =>
+    setLinks(
+      links.map((link, position) =>
+        position === index ? { ...link, [key]: val } : link,
+      ),
+    );
+  const move = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= links.length) return;
+    const next = [...links];
+    [next[index], next[target]] = [next[target], next[index]];
+    setLinks(next);
+  };
+  return (
+    <section className="biz-links-editor">
+      <div className="digital-builder-heading">
+        <div>
+          <p className="eyebrow">ENLACES DEL NEGOCIO</p>
+          <h3>Enlaces del negocio</h3>
+          <p>
+            Aparecen como botones en el menú de mesa. Si no hay nada
+            configurado, la sección no se muestra.
+          </p>
+        </div>
+        <span className="digital-builder-count">
+          {links.length} {links.length === 1 ? "enlace" : "enlaces"}
+        </span>
+      </div>
+      {links.length === 0 ? (
+        <div className="digital-builder-empty biz-links-empty">
+          <Link2 size={21} />
+          <strong>Aún no hay enlaces</strong>
+          <span>Agrega Instagram, WhatsApp, cómo llegar o reseñas.</span>
+        </div>
+      ) : (
+        <ol className="biz-links-list">
+          {links.map((link, index) => (
+            <li key={`biz-link-${index}`}>
+              <span className="biz-links-order">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <input
+                aria-label={`Título del enlace ${index + 1}`}
+                maxLength={40}
+                value={link.label || ""}
+                onChange={(event) =>
+                  update(index, "label", event.target.value)
+                }
+                placeholder="Ej. Instagram"
+              />
+              <input
+                aria-label={`URL del enlace ${index + 1}`}
+                inputMode="url"
+                value={link.url || ""}
+                onChange={(event) => update(index, "url", event.target.value)}
+                placeholder="https://…"
+              />
+              <div className="biz-links-actions">
+                <button
+                  type="button"
+                  aria-label={`Subir enlace ${index + 1}`}
+                  disabled={index === 0}
+                  onClick={() => move(index, -1)}
+                >
+                  <ArrowUp size={13} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Bajar enlace ${index + 1}`}
+                  disabled={index === links.length - 1}
+                  onClick={() => move(index, 1)}
+                >
+                  <ArrowDown size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="digital-icon-danger"
+                  aria-label={`Eliminar enlace ${index + 1}`}
+                  onClick={() =>
+                    setLinks(links.filter((_, position) => position !== index))
+                  }
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <button
+        type="button"
+        className="button secondary biz-links-add"
+        onClick={() => setLinks([...links, { label: "", url: "" }])}
+      >
+        <Plus size={15} /> Añadir enlace
+      </button>
+      <div className="biz-links-wifi">
+        <div className="digital-publish-control">
+          <div>
+            <strong>Mostrar Wi‑Fi en el menú</strong>
+            <small>
+              Apagado por defecto. Muestra solo la red y la contraseña; sin
+              código QR.
+            </small>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={wifiOn}
+            className={`digital-switch ${wifiOn ? "on" : ""}`}
+            onClick={() => onChange({ ...value, wifi_enabled: !wifiOn })}
+            aria-label={
+              wifiOn ? "Ocultar Wi‑Fi del menú" : "Mostrar Wi‑Fi en el menú"
+            }
+          >
+            <span />
+          </button>
+        </div>
+        {wifiOn && (
+          <div className="digital-content-fields">
+            <label>
+              Nombre de la red Wi‑Fi
+              <input
+                maxLength={60}
+                value={value.wifi_network || ""}
+                onChange={(event) =>
+                  onChange({ ...value, wifi_network: event.target.value })
+                }
+                placeholder="Wi‑Fi del negocio"
+              />
+            </label>
+            <label>
+              Contraseña
+              <input
+                maxLength={80}
+                value={value.wifi_password || ""}
+                onChange={(event) =>
+                  onChange({ ...value, wifi_password: event.target.value })
+                }
+                placeholder="Contraseña de acceso"
+              />
+            </label>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

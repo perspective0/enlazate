@@ -18,6 +18,15 @@ import {
   Users,
   UtensilsCrossed,
   X,
+  Wifi,
+  Copy,
+  Check,
+  Camera,
+  MessageCircle,
+  Star,
+  Phone,
+  Globe,
+  Link2,
 } from "lucide-react";
 import "./tablemenu.css";
 
@@ -42,6 +51,14 @@ type Data = {
     subtitle: string | null;
     logo_url: string | null;
     cover_url: string | null;
+    content?: {
+      business_links?: {
+        wifi_enabled?: boolean | number | string;
+        wifi_network?: string;
+        wifi_password?: string;
+        links?: { label?: string; url?: string }[];
+      };
+    } | null;
     categories: Category[];
   };
   table: { public_id: string; label: string; zone: string | null; link: string };
@@ -206,6 +223,43 @@ async function call<T>(
   return data as T;
 }
 
+function safeLinkUrl(value: unknown) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/^javascript:/i.test(raw)) return "";
+  if (/^(https?:|mailto:|tel:)/i.test(raw)) return raw;
+  return `https://${raw.replace(/^\/+/, "")}`;
+}
+
+function businessLinkIcon(label: string, url: string) {
+  const text = `${label} ${url}`.toLowerCase();
+  if (text.includes("instagram")) return <Camera size={15} />;
+  if (text.includes("whatsapp") || text.includes("wa.me"))
+    return <MessageCircle size={15} />;
+  if (
+    text.includes("map") ||
+    text.includes("llegar") ||
+    text.includes("ubicac")
+  )
+    return <MapPin size={15} />;
+  if (
+    text.includes("reseñ") ||
+    text.includes("opinion") ||
+    text.includes("google")
+  )
+    return <Star size={15} />;
+  if (text.includes("tel:") || text.includes("llama") || text.includes("phone"))
+    return <Phone size={15} />;
+  if (
+    text.includes("facebook") ||
+    text.includes("tiktok") ||
+    text.includes("web") ||
+    text.includes(".com")
+  )
+    return <Globe size={15} />;
+  return <Link2 size={15} />;
+}
+
 export default function TableMenu({
   api,
   slug,
@@ -252,6 +306,8 @@ export default function TableMenu({
     detail: string;
     status: string;
   } | null>(null);
+  const [wifiOpen, setWifiOpen] = useState(false);
+  const [wifiCopied, setWifiCopied] = useState(false);
   const orderStatusRef = useRef<Record<string, string>>({});
   const orderAlertTimer = useRef<number | undefined>(undefined);
 
@@ -767,6 +823,44 @@ export default function TableMenu({
             ),
     }))
     .filter((category) => category.items.length > 0);
+  const business = page.content?.business_links || {};
+  const wifiEnabled =
+    business.wifi_enabled === true ||
+    business.wifi_enabled === 1 ||
+    business.wifi_enabled === "1";
+  const wifiNetwork = String(business.wifi_network || "").trim();
+  const wifiPassword = String(business.wifi_password || "").trim();
+  const showWifi = wifiEnabled && wifiNetwork.length > 0;
+  const businessLinks = (Array.isArray(business.links) ? business.links : [])
+    .map((link) => ({
+      label: String(link?.label || "").trim().slice(0, 40),
+      url: safeLinkUrl(link?.url),
+    }))
+    .filter((link) => link.label && link.url)
+    .slice(0, 8);
+  const hasBusinessLinks = showWifi || businessLinks.length > 0;
+  const copyWifi = async () => {
+    if (!wifiPassword) return;
+    try {
+      await navigator.clipboard.writeText(wifiPassword);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = wifiPassword;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+      } catch {
+        // Sin portapapeles disponible; el texto queda visible en pantalla.
+      }
+      area.remove();
+    }
+    setWifiCopied(true);
+    window.setTimeout(() => setWifiCopied(false), 2000);
+  };
 
   return (
     <div className="tm-page">
@@ -1027,6 +1121,40 @@ export default function TableMenu({
               <Receipt size={16} /> Pedir la cuenta
             </button>
           </section>
+          {hasBusinessLinks && (
+            <section className="tm-biz" aria-label="Enlaces del negocio">
+              <div className="tm-biz-head">
+                <h2>Enlaces del negocio</h2>
+                <small>Wi‑Fi y contacto</small>
+              </div>
+              <div className="tm-biz-row">
+                {showWifi && (
+                  <button
+                    type="button"
+                    className="tm-biz-chip wifi"
+                    onClick={() => {
+                      setWifiCopied(false);
+                      setWifiOpen(true);
+                    }}
+                  >
+                    <Wifi size={15} /> Wi‑Fi
+                  </button>
+                )}
+                {businessLinks.map((link, index) => (
+                  <a
+                    key={`${link.label}-${index}`}
+                    className="tm-biz-chip"
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {businessLinkIcon(link.label, link.url)}
+                    {link.label}
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
           {requests.filter((request) => request.status === "open").length >
             0 && (
             <div className="tm-request-list">
@@ -1298,6 +1426,59 @@ export default function TableMenu({
           </span>
           <strong>{money(activeCart.subtotal_dop)}</strong>
         </button>
+      )}
+
+      {me && wifiOpen && showWifi && (
+        <div
+          className="tm-cart-overlay"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setWifiOpen(false);
+          }}
+        >
+          <div
+            className="tm-cart-sheet tm-wifi-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Wi‑Fi"
+          >
+            <header className="tm-cart-head">
+              <div>
+                <p className="tm-eyebrow">ENLACES DEL NEGOCIO</p>
+                <h2>Wi‑Fi</h2>
+              </div>
+              <button
+                type="button"
+                className="tm-cart-close"
+                onClick={() => setWifiOpen(false)}
+                aria-label="Cerrar Wi‑Fi"
+              >
+                <X size={18} />
+              </button>
+            </header>
+            <div className="tm-wifi-box">
+              <span className="tm-wifi-icon" aria-hidden="true">
+                <Wifi size={20} />
+              </span>
+              <div className="tm-wifi-info">
+                <small>Red</small>
+                <strong>{wifiNetwork}</strong>
+                {wifiPassword && (
+                  <div className="tm-wifi-pass">
+                    <code>{wifiPassword}</code>
+                    <button type="button" onClick={() => void copyWifi()}>
+                      {wifiCopied ? <Check size={14} /> : <Copy size={14} />}
+                      {wifiCopied ? "Copiada" : "Copiar"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+            <p className="tm-wifi-hint">
+              Abre los ajustes de Wi‑Fi de tu teléfono, elige la red y escribe la
+              contraseña.
+            </p>
+          </div>
+        </div>
       )}
 
       {me && cartOpen && activeCart && (
