@@ -1,4 +1,4 @@
-# ENLÁZATE: PHP + Apache sirve solo la API y /uploads. El frontend vive en Netlify.
+# ENLÁZATE: PHP + Apache sirve solo la API y /uploads. El frontend vive en Vercel.
 
 FROM composer:2 AS vendor
 WORKDIR /app/backend

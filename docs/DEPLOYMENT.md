@@ -26,7 +26,7 @@ En Railway, mantener `backend` como directorio raíz del servicio PHP. `backend/
 
 ## Render + TiDB Cloud
 
-Render aloja solo el backend, con Docker: la API PHP, los enlaces cortos `/r/` y las imágenes de `/uploads`. El frontend se publica en Netlify y su proxy `/api/*` apunta a Render. El contenedor no compila ni copia el frontend.
+Render aloja solo el backend, con Docker: la API PHP, los enlaces cortos `/r/` y las imágenes de `/uploads`. El frontend se publica en Vercel (con `vercel.json` en la raíz) y su proxy `/api/*` y `/uploads/*` apuntan a Render. El contenedor no compila ni copia el frontend.
 
 1. Crea una instancia **TiDB Cloud Starter** (la llamada antes Serverless). Anota el host, el puerto `4000`, el usuario con prefijo, la contraseña y el nombre de la base.
 2. Crea la base en TiDB y aplica las migraciones en orden desde tu máquina:
@@ -38,7 +38,8 @@ Render aloja solo el backend, con Docker: la API PHP, los enlaces cortos `/r/` y
 4. Define las variables:
    - `APP_ENV=production`
    - `APP_URL=https://enlazate.onrender.com`: es la base de `/uploads` y de los enlaces `/r/`. Debe ser la URL de Render.
-   - `FRONTEND_ORIGIN=https://enlazate.netlify.app`: el dominio de Netlify. Permite CORS y las llamadas directas a la API.
+   - `FRONTEND_ORIGIN=https://enlazate.vercel.app`: el dominio de Vercel. Permite CORS y las llamadas directas a la API. Si usas un dominio propio, pon ese dominio.
+   - `VAPID_SUBJECT=https://enlazate.vercel.app`: debe coincidir con el dominio público del frontend. Si usas un dominio propio o el de Netlify, pon ese dominio.
    - `DB_HOST`, `DB_PORT=4000`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`.
    - `DB_SSL=true`. TiDB Cloud exige TLS; el contenedor ya trae el certificado del sistema.
    - `SESSION_DRIVER=db` para que un reinicio no cierre la sesión del equipo.
@@ -66,4 +67,8 @@ TiDB es compatible con MySQL. Estas diferencias ya están resueltas en las migra
     --ignore-table=enlazate.php_sessions enlazate > datos.sql
   ```
 
-En Netlify: base directory `frontend`, build `npm run build`, publish `frontend/dist`. No definas `VITE_API_URL`. El archivo `frontend/public/_redirects` reenvía `/api/*` a `https://enlazate.onrender.com/api/:splat` y reescribe las rutas a `index.html`, así que `/admin` y `/staff` funcionan al abrirlas directamente. Como el navegador ve un solo dominio, la cookie de sesión (`SameSite=Strict`) se envía sin problema.
+En Vercel: importa el repositorio en la raíz y deja la configuración del proyecto por defecto. El archivo `vercel.json` de la raíz instala y compila `frontend`, publica `frontend/dist`, reenvía `/api/*` y `/uploads/*` a `https://enlazate.onrender.com`, y reescribe las rutas a `index.html` para que `/admin` y `/staff` funcionen al abrirlas directamente. No definas `VITE_API_URL`. Como el navegador ve un solo dominio, la cookie de sesión (`SameSite=Strict`) se envía sin problema.
+
+Al cambiar de dominio, actualiza en Render `FRONTEND_ORIGIN` y `VAPID_SUBJECT` con el dominio nuevo. Si el dominio cambia otra vez, haz lo mismo.
+
+Netlify sigue funcionando con el mismo repositorio: base directory `frontend`, build `npm run build`, publish `frontend/dist`. El archivo `frontend/public/_redirects` hace el mismo proxy y las mismas reescrituras, pero Vercel no lo usa.

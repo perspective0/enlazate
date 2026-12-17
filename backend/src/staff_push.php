@@ -89,7 +89,7 @@ function staff_push_notify(int $pageId, array $payload): void {
         if (!$subscriptions) return;
         $keys = staff_push_vapid_keys();
         if (!$keys) return;
-        $subject = getenv('VAPID_SUBJECT') ?: 'https://enlazate.netlify.app';
+        $subject = getenv('VAPID_SUBJECT') ?: 'https://enlazate.vercel.app';
         $webPush = new \Minishlink\WebPush\WebPush(
             ['VAPID' => ['subject' => $subject, 'publicKey' => $keys['public'], 'privateKey' => $keys['private']]],
             ['TTL' => 3600, 'urgency' => 'high'],
