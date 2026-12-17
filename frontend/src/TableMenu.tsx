@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Bell,
@@ -246,6 +246,14 @@ export default function TableMenu({
   const [noteLineId, setNoteLineId] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
+  const [orderAlert, setOrderAlert] = useState<{
+    number: string;
+    title: string;
+    detail: string;
+    status: string;
+  } | null>(null);
+  const orderStatusRef = useRef<Record<string, string>>({});
+  const orderAlertTimer = useRef<number | undefined>(undefined);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -267,6 +275,66 @@ export default function TableMenu({
     [base],
   );
 
+  // Compara el estado nuevo con el anterior y avisa cuando el pedido avanza.
+  const applyOrders = useCallback((next: Order[]) => {
+    const previous = orderStatusRef.current;
+    const changes = next.filter(
+      (order) => previous[order.order_number] && previous[order.order_number] !== order.status,
+    );
+    orderStatusRef.current = Object.fromEntries(
+      next.map((order) => [order.order_number, order.status]),
+    );
+    if (changes.length === 0) return;
+    const last = changes[changes.length - 1];
+    const reason = last.cancel_reason ? `: ${last.cancel_reason}` : ".";
+    const details: Record<string, string> = {
+      accepted: "El personal aceptó tu pedido.",
+      preparing: "Tu pedido está en preparación.",
+      ready: "Tu pedido está listo. El personal lo llevará a la mesa.",
+      delivered: "Tu pedido fue entregado. ¡Buen provecho!",
+      cancelled: `Tu pedido fue cancelado${reason}`,
+    };
+    const title =
+      changes.length === 1
+        ? last.status === "cancelled"
+          ? `Tu pedido #${last.order_number} cambió de estado`
+          : `Tu pedido #${last.order_number} avanzó`
+        : `${changes.length} de tus pedidos cambiaron de estado`;
+    const detail =
+      changes.length === 1
+        ? `${orderStatusLabel[last.status] || last.status}. ${
+            details[last.status] || ""
+          }`.trim()
+        : changes
+            .map(
+              (order) =>
+                `#${order.order_number}: ${
+                  orderStatusLabel[order.status] || order.status
+                }`,
+            )
+            .join(" · ");
+    setOrderAlert({
+      number: last.order_number,
+      title,
+      detail,
+      status: last.status,
+    });
+    if (orderAlertTimer.current !== undefined)
+      window.clearTimeout(orderAlertTimer.current);
+    orderAlertTimer.current = window.setTimeout(
+      () => setOrderAlert(null),
+      9000,
+    );
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (orderAlertTimer.current !== undefined)
+        window.clearTimeout(orderAlertTimer.current);
+    },
+    [],
+  );
+
   const loadOrders = useCallback(async () => {
     try {
       const payload = await call<{ orders: Order[] }>(
@@ -275,10 +343,11 @@ export default function TableMenu({
         readToken(storageKey),
       );
       setOrders(payload.orders || []);
+      applyOrders(payload.orders || []);
     } catch {
       /* el seguimiento se reintenta en el próximo ciclo */
     }
-  }, [base, storageKey]);
+  }, [base, storageKey, applyOrders]);
 
   const loadRequests = useCallback(async () => {
     try {
@@ -327,11 +396,12 @@ export default function TableMenu({
         readToken(storageKey),
       );
       setOrders(payload.orders || []);
+      applyOrders(payload.orders || []);
       setRequests(payload.requests || []);
     } catch {
       /* el seguimiento se reintenta en el próximo ciclo */
     }
-  }, [base, storageKey]);
+  }, [base, storageKey, applyOrders]);
 
   // Mantiene la sesión y el seguimiento al día mientras la mesa está abierta.
   // Los pedidos y solicitudes se refrescan cada 4 s, sin recargar la página.
@@ -391,6 +461,8 @@ export default function TableMenu({
       setCartOpen(false);
       setOrders([]);
       setRequests([]);
+      setOrderAlert(null);
+      orderStatusRef.current = {};
       return;
     }
     loadCarts();
@@ -839,6 +911,26 @@ export default function TableMenu({
               </div>
               <button type="button" onClick={() => setRecovery("")}>
                 Entendido
+              </button>
+            </div>
+          )}
+          {orderAlert && (
+            <div
+              className={`tm-order-alert ${orderAlert.status}`}
+              role="status"
+              aria-live="polite"
+            >
+              <CheckCircle2 size={20} />
+              <div>
+                <strong>{orderAlert.title}</strong>
+                <p>{orderAlert.detail}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOrderAlert(null)}
+                aria-label="Cerrar aviso del pedido"
+              >
+                <X size={14} />
               </button>
             </div>
           )}
