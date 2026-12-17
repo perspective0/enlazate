@@ -1918,16 +1918,29 @@ function PageAnalytics({ api, pageId }: { api: string; pageId: number }) {
             <div>
               <i
                 className="views"
-                style={{ height: `${Math.max(3, (point.views / max) * 100)}%` }}
+                style={{
+                  height: point.views
+                    ? `${Math.max(4, (point.views / max) * 100)}%`
+                    : "0%",
+                }}
               />
               <i
                 className="clicks"
-                style={{ height: `${Math.max(3, (point.clicks / max) * 100)}%` }}
+                style={{
+                  height: point.clicks
+                    ? `${Math.max(4, (point.clicks / max) * 100)}%`
+                    : "0%",
+                }}
               />
             </div>
             <small>{days <= 7 || index % step === 0 ? point.label : ""}</small>
           </div>
         ))}
+        {!loading && data && viewTotal === 0 && clickTotal === 0 && (
+          <p className="digital-analytics-chart-empty">
+            Sin visitas en este periodo.
+          </p>
+        )}
       </div>
       <div className="digital-analytics-targets">
         <div>
