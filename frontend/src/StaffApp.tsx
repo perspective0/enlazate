@@ -808,6 +808,7 @@ export default function StaffApp({ api }: { api: string }) {
             onPageChange={setPageId}
             canSwitch={!isStaff}
             onBadge={setOrdersBadge}
+            currentAdminId={session.admin?.id ?? null}
           />
         )}
         {tab === "requests" && (

@@ -1242,6 +1242,13 @@ function table_admin_order_update(int $pageId, int $orderId, array $admin): neve
     if ($update->rowCount() === 0) json_response(['message' => 'El pedido cambió. Actualiza la lista.'], 409);
     $pdo->prepare('INSERT INTO table_order_status_history (order_id, status, admin_id) VALUES (?,?,?)')->execute([$orderId, $status, $admin['id']]);
     audit($admin['id'], 'updated', 'table_order', $orderId, ['status' => $status]);
+    staff_events_publish($pageId, 'order-status', [
+        'order_id' => $orderId,
+        'order_number' => $order['order_number'],
+        'table_label' => $order['table_label'] ?? null,
+        'status' => $status,
+        'cancel_reason' => null,
+    ], (int)$admin['id'], (string)($_SESSION['admin_name'] ?? ''));
     json_response(['item' => table_admin_order_payload($pdo, table_admin_order_find($pdo, $pageId, $orderId), true)]);
 }
 
@@ -1258,6 +1265,13 @@ function table_admin_order_cancel(int $pageId, int $orderId, array $admin): neve
     if ($update->rowCount() === 0) json_response(['message' => 'El pedido cambió. Actualiza la lista.'], 409);
     $pdo->prepare('INSERT INTO table_order_status_history (order_id, status, admin_id, note) VALUES (?,?,?,?)')->execute([$orderId, 'cancelled', $admin['id'], $reason]);
     audit($admin['id'], 'cancelled', 'table_order', $orderId, ['reason' => $reason]);
+    staff_events_publish($pageId, 'order-status', [
+        'order_id' => $orderId,
+        'order_number' => $order['order_number'],
+        'table_label' => $order['table_label'] ?? null,
+        'status' => 'cancelled',
+        'cancel_reason' => $reason,
+    ], (int)$admin['id'], (string)($_SESSION['admin_name'] ?? ''));
     json_response(['item' => table_admin_order_payload($pdo, table_admin_order_find($pdo, $pageId, $orderId), true)]);
 }
 

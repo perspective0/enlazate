@@ -1,3 +1,72 @@
+.to-remote-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #b9e2e0;
+  border-radius: 10px;
+  background: #eaf7f6;
+  color: #0f7b77;
+  animation: to-remote-notice-in 0.25s ease-out;
+}
+
+.to-remote-notice.ready {
+  border-color: #bfe6d2;
+  background: #e8f7ef;
+  color: #167044;
+}
+
+.to-remote-notice.cancelled {
+  border-color: #f7cfcb;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.to-remote-notice>svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.to-remote-notice strong {
+  display: block;
+  font-size: 13px;
+}
+
+.to-remote-notice span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.to-remote-notice button {
+  margin-left: auto;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@keyframes to-remote-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .to-remote-notice {
+    animation: none;
+  }
+}
+
 .to-admin {
   max-width: 1180px;
   margin: 0 auto;

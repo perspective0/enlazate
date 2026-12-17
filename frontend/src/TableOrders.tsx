@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Ban,
+  Bell,
   Check,
   ChevronDown,
   ChevronUp,
@@ -147,6 +148,7 @@ export default function TableOrders({
   onPageChange,
   canSwitch,
   onBadge,
+  currentAdminId,
 }: {
   api: string;
   csrf?: string;
@@ -155,6 +157,7 @@ export default function TableOrders({
   onPageChange: (id: number) => void;
   canSwitch: boolean;
   onBadge?: (count: number) => void;
+  currentAdminId?: number | null;
 }) {
   const [items, setItems] = useState<Order[]>([]);
   const [counts, setCounts] = useState<Counts>({});
@@ -172,6 +175,13 @@ export default function TableOrders({
   const [busy, setBusy] = useState<number | null>(null);
   const [cancelId, setCancelId] = useState<number | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+  const [remoteNotice, setRemoteNotice] = useState<{
+    title: string;
+    detail: string;
+    status: string;
+  } | null>(null);
+  const remoteNoticeTimer = useRef<number | undefined>(undefined);
+  const refreshRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(query.trim()), 350);
@@ -274,6 +284,74 @@ export default function TableOrders({
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load, loadDetail, pageId, expanded]);
+
+  refreshRef.current = () => {
+    void load(true);
+    if (expanded !== null) void loadDetail(expanded, true);
+  };
+
+  // Recibe al instante los cambios de estado hechos por otro miembro del
+  // equipo. El sondeo de 6 s sigue activo como respaldo.
+  useEffect(() => {
+    if (!pageId || !("EventSource" in window)) return;
+    const source = new EventSource(
+      `${api}/api/staff/events?page_id=${pageId}`,
+      { withCredentials: true },
+    );
+    const onEvent = (event: MessageEvent) => {
+      try {
+        const data = JSON.parse(event.data) as {
+          type?: string;
+          admin_id?: number;
+          admin_name?: string;
+          payload?: {
+            order_number?: string;
+            table_label?: string | null;
+            status?: Status;
+            cancel_reason?: string | null;
+          };
+        };
+        if (data.type !== "order-status" || !data.payload?.status) return;
+        if (currentAdminId != null && data.admin_id === currentAdminId) return;
+        const payload = data.payload;
+        const status = payload.status;
+        const reason = payload.cancel_reason ? ` Motivo: ${payload.cancel_reason}.` : "";
+        const by = data.admin_name
+          ? ` por ${data.admin_name}`
+          : " por otro miembro del equipo";
+        setRemoteNotice({
+          title: `Pedido #${payload.order_number || ""} · ${statusLabel[status] || status}`,
+          detail:
+            status === "cancelled"
+              ? `Pedido de ${payload.table_label || "la mesa"} cancelado${by}.${reason}`
+              : `Pedido de ${payload.table_label || "la mesa"} actualizado${by}.`,
+          status,
+        });
+        if (remoteNoticeTimer.current !== undefined)
+          window.clearTimeout(remoteNoticeTimer.current);
+        remoteNoticeTimer.current = window.setTimeout(
+          () => setRemoteNotice(null),
+          9000,
+        );
+        refreshRef.current();
+      } catch {
+        /* ignora eventos mal formados */
+      }
+    };
+    source.addEventListener("staff-event", onEvent as EventListener);
+    return () => {
+      source.removeEventListener("staff-event", onEvent as EventListener);
+      source.close();
+    };
+  }, [api, pageId, currentAdminId]);
+
+  useEffect(
+    () => () => {
+      if (remoteNoticeTimer.current !== undefined)
+        window.clearTimeout(remoteNoticeTimer.current);
+    },
+    [],
+  );
 
   const toggle = async (order: Order) => {
     if (expanded === order.id) {
@@ -431,6 +509,26 @@ export default function TableOrders({
             disabled={loading}
           >
             <RefreshCw size={14} /> Reintentar
+          </button>
+        </div>
+      )}
+      {remoteNotice && (
+        <div
+          className={`to-remote-notice ${remoteNotice.status}`}
+          role="status"
+          aria-live="polite"
+        >
+          <Bell size={16} />
+          <div>
+            <strong>{remoteNotice.title}</strong>
+            <span>{remoteNotice.detail}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRemoteNotice(null)}
+            aria-label="Cerrar aviso"
+          >
+            <X size={15} />
           </button>
         </div>
       )}
