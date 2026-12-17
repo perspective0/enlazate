@@ -24,6 +24,7 @@ import NotFound from "./NotFound";
 import TableMenu from "./TableMenu";
 import Production from "./Production";
 import Analytics from "./Analytics";
+import { Analytics as VercelAnalytics } from "@vercel/analytics/react";
 import Marketing from "./Marketing";
 import AdminModules from "./AdminModules";
 import AdminHome from "./AdminHome";
@@ -482,6 +483,7 @@ createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <App />
+      <VercelAnalytics />
     </BrowserRouter>
   </React.StrictMode>,
 );
