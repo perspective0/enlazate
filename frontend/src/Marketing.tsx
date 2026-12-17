@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -123,6 +123,73 @@ const benefits = [
   },
 ];
 
+const bandItems = [
+  "Menú digital",
+  "Pedidos en mesa",
+  "Tarjetas NFC",
+  "Displays QR",
+  "Reseñas",
+  "WiFi y redes",
+];
+
+// Revela el texto palabra por palabra cuando entra en pantalla.
+function KineticText({
+  text,
+  highlight,
+  as: Tag = "h2",
+  className = "",
+}: {
+  text: string;
+  highlight?: string;
+  as?: "h1" | "h2";
+  className?: string;
+}) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!("IntersectionObserver" in window)) {
+      setSeen(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const words = text.split(" ");
+  const Heading = Tag as "h1" | "h2";
+  return (
+    <Heading
+      ref={ref}
+      className={`kinetic${seen ? " is-in" : ""} ${className}`.trim()}
+    >
+      {words.map((word, i) => (
+        <span key={`${word}-${i}`}>
+          <span className="kw">
+            <span className="kw-in" style={{ ["--i" as string]: i }}>
+              {highlight && word.replace(/[.,]$/, "") === highlight ? (
+                <em>{word}</em>
+              ) : (
+                word
+              )}
+            </span>
+          </span>
+          {i < words.length - 1 ? " " : null}
+        </span>
+      ))}
+    </Heading>
+  );
+}
+
 export default function Marketing({ api }: { api: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [mobile, setMobile] = useState(false);
@@ -183,9 +250,11 @@ export default function Marketing({ api }: { api: string }) {
         <section className="marketing-hero">
           <div className="hero-copy">
             <p className="eyebrow">SOLUCIONES DIGITALES PARA NEGOCIOS</p>
-            <h1>
-              Tu negocio, a un <em>escaneo</em> de distancia.
-            </h1>
+            <KineticText
+              as="h1"
+              text="Tu negocio, a un escaneo de distancia."
+              highlight="escaneo"
+            />
             <p className="lead">
               Tarjetas QR, menús digitales y displays NFC que conectan a tus
               clientes con tu marca en segundos. Sin apps, sin registros y sin
@@ -228,9 +297,23 @@ export default function Marketing({ api }: { api: string }) {
           ))}
         </section>
 
+        <div className="kinetic-band" aria-hidden="true">
+          <div className="kinetic-track">
+            {[0, 1].map((copy) => (
+              <span key={copy}>
+                {bandItems.map((item) => (
+                  <span key={item}>
+                    {item} <i>✦</i>
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+
         <section id="como-funciona" className="how">
           <p className="eyebrow">SIMPLE PARA TI, FÁCIL PARA TUS CLIENTES</p>
-          <h2>Del papel a la experiencia digital.</h2>
+          <KineticText text="Del papel a la experiencia digital." />
           <p className="how-lead">
             Tres pasos. Tú eliges el producto y nosotros hacemos el resto.
           </p>
@@ -275,7 +358,7 @@ export default function Marketing({ api }: { api: string }) {
           <div className="section-heading">
             <div>
               <p className="eyebrow">CATÁLOGO</p>
-              <h2>Soluciones listas para usar.</h2>
+              <KineticText text="Soluciones listas para usar." />
             </div>
             <a className="text-link" href="/catalogo">
               Ver catálogo completo <ArrowRight size={15} />
@@ -327,7 +410,7 @@ export default function Marketing({ api }: { api: string }) {
             </div>
             <div className="showcase-copy">
               <p className="eyebrow">MENÚS DIGITALES</p>
-              <h2>Tu carta, siempre al día.</h2>
+              <KineticText text="Tu carta, siempre al día." />
               <p>
                 Cambia precios, agrega platos o marca lo que se agotó en
                 minutos. El QR de tu mesa sigue siendo el mismo.
@@ -354,7 +437,7 @@ export default function Marketing({ api }: { api: string }) {
             </div>
             <div className="showcase-copy">
               <p className="eyebrow">NFC Y QR</p>
-              <h2>Comparte más con un toque.</h2>
+              <KineticText text="Comparte más con un toque." />
               <p>
                 Tarjetas y displays que acercan a tus clientes a tu contacto,
                 tus reseñas y tus redes sin escribir nada.
@@ -414,7 +497,7 @@ export default function Marketing({ api }: { api: string }) {
         <section className="marketing-cta">
           <div>
             <Sparkles size={22} />
-            <h2>¿Listo para conectar tu negocio?</h2>
+            <KineticText text="¿Listo para conectar tu negocio?" />
             <p>
               Cuéntanos qué necesitas y te ayudamos a elegir la mejor solución.
             </p>

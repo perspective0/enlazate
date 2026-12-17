@@ -34,6 +34,22 @@ html{scroll-behavior:smooth;scroll-padding-top:96px}
 .hero-badge{position:absolute;left:18px;bottom:18px;display:flex;align-items:center;gap:8px;background:rgba(12,35,63,.9);color:#fff;padding:10px 16px;border-radius:999px;font-size:12px;font-weight:600;backdrop-filter:blur(4px)}
 .hero-badge svg{color:#54c9c4}
 
+/* TEXTO CINÉTICO */
+.kinetic .kw{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.12em;margin-bottom:-.12em;line-height:1.04}
+.kinetic .kw-in{display:inline-block;transform:translateY(115%);opacity:0;transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .45s ease;transition-delay:calc(var(--i,0) * 55ms)}
+.kinetic.is-in .kw-in{transform:none;opacity:1}
+.kinetic-band{background:#0c233f;color:#fff;overflow:hidden;padding:20px 0;border-top:1px solid rgba(255,255,255,.08)}
+.kinetic-track{display:flex;width:max-content;animation:kineticScroll 30s linear infinite}
+.kinetic-track>span{display:flex;align-items:center;gap:38px;padding-right:38px;font:800 clamp(20px,3vw,32px)/1 Montserrat,sans-serif;letter-spacing:-.04em;text-transform:uppercase;white-space:nowrap}
+.kinetic-track i{font-style:normal;color:#54c9c4;font-size:.75em}
+.kinetic-band:hover .kinetic-track{animation-play-state:paused}
+@keyframes kineticScroll{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){
+  .kinetic .kw-in{transform:none;opacity:1;transition:none}
+  .kinetic-track{animation:none}
+  .kinetic-track>span:nth-child(2){display:none}
+}
+
 /* BENEFITS */
 .marketing-benefits{max-width:1200px;margin:0 auto;padding:0 6% 90px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .marketing-benefits article{background:#fff;border:1px solid #e5e9ec;border-radius:16px;padding:26px 22px}
