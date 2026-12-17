@@ -67,7 +67,7 @@ TiDB es compatible con MySQL. Estas diferencias ya están resueltas en las migra
     --ignore-table=enlazate.php_sessions enlazate > datos.sql
   ```
 
-En Vercel: importa el repositorio en la raíz y deja la configuración del proyecto por defecto. El archivo `vercel.json` de la raíz instala y compila `frontend`, publica `frontend/dist`, reenvía `/api/*` y `/uploads/*` a `https://enlazate.onrender.com`, y reescribe las rutas a `index.html` para que `/admin` y `/staff` funcionen al abrirlas directamente. No definas `VITE_API_URL`. Como el navegador ve un solo dominio, la cookie de sesión (`SameSite=Strict`) se envía sin problema.
+En Vercel: importa el repositorio y deja la configuración del proyecto por defecto. El **Root Directory** debe quedar vacío o en la raíz del repo (`./`). No pongas `frontend`, o el build busca `frontend/frontend/package.json` y falla. El archivo `vercel.json` de la raíz instala y compila `frontend`, publica `frontend/dist`, reenvía `/api/*` y `/uploads/*` a `https://enlazate.onrender.com`, y reescribe las rutas a `index.html` para que `/admin` y `/staff` funcionen al abrirlas directamente. No definas `VITE_API_URL`. Como el navegador ve un solo dominio, la cookie de sesión (`SameSite=Strict`) se envía sin problema.
 
 Al cambiar de dominio, actualiza en Render `FRONTEND_ORIGIN` y `VAPID_SUBJECT` con el dominio nuevo. Si el dominio cambia otra vez, haz lo mismo.
 
