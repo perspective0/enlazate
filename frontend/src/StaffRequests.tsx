@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell,
   Check,
@@ -6,7 +6,9 @@ import {
   RefreshCw,
   Receipt,
   UtensilsCrossed,
+  X,
 } from "lucide-react";
+import { useStaffEvents } from "./useStaffEvents";
 import "./staffservice.css";
 
 type StaffRequest = {
@@ -69,6 +71,7 @@ export default function StaffRequests({
   onPageChange,
   canSwitch,
   onBadge,
+  currentAdminId,
 }: {
   api: string;
   csrf?: string;
@@ -77,6 +80,7 @@ export default function StaffRequests({
   onPageChange: (id: number) => void;
   canSwitch: boolean;
   onBadge?: (count: number) => void;
+  currentAdminId?: number | null;
 }) {
   const [items, setItems] = useState<StaffRequest[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -85,6 +89,12 @@ export default function StaffRequests({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
+  const [remoteNotice, setRemoteNotice] = useState<{
+    title: string;
+    detail: string;
+  } | null>(null);
+  const remoteNoticeTimer = useRef<number | undefined>(undefined);
+  const refreshRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (pages.length === 0) setLoading(false);
@@ -140,6 +150,44 @@ export default function StaffRequests({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [load, pageId]);
+
+  refreshRef.current = () => void load(true);
+
+  useEffect(
+    () => () => {
+      if (remoteNoticeTimer.current !== undefined)
+        window.clearTimeout(remoteNoticeTimer.current);
+    },
+    [],
+  );
+
+  // Aviso instantáneo cuando otro miembro del equipo atiende una solicitud.
+  useStaffEvents(api, pageId, currentAdminId, (data) => {
+    if (data.type !== "request-attended") return;
+    const payload = data.payload as
+      | { request_type?: string; table_label?: string | null }
+      | undefined;
+    const typeLabels: Record<string, string> = {
+      assistance: "Asistencia",
+      bill: "Cuenta",
+      close: "Cierre",
+    };
+    const label = typeLabels[payload?.request_type || ""] || "Solicitud";
+    const by = data.admin_name
+      ? `por ${data.admin_name}`
+      : "por otro miembro del equipo";
+    setRemoteNotice({
+      title: `${label} atendida`,
+      detail: `Mesa ${payload?.table_label || ""} atendida ${by}.`.replace("  ", " "),
+    });
+    if (remoteNoticeTimer.current !== undefined)
+      window.clearTimeout(remoteNoticeTimer.current);
+    remoteNoticeTimer.current = window.setTimeout(
+      () => setRemoteNotice(null),
+      9000,
+    );
+    refreshRef.current();
+  });
 
   const attend = async (item: StaffRequest) => {
     setBusy(item.id);
@@ -221,6 +269,22 @@ export default function StaffRequests({
             disabled={loading}
           >
             <RefreshCw size={14} /> Reintentar
+          </button>
+        </div>
+      )}
+      {remoteNotice && (
+        <div className="staff-remote-notice" role="status" aria-live="polite">
+          <Bell size={16} />
+          <div>
+            <strong>{remoteNotice.title}</strong>
+            <span>{remoteNotice.detail}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRemoteNotice(null)}
+            aria-label="Cerrar aviso"
+          >
+            <X size={15} />
           </button>
         </div>
       )}

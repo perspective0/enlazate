@@ -809,6 +809,7 @@ export default function StaffApp({ api }: { api: string }) {
             canSwitch={!isStaff}
             onBadge={setOrdersBadge}
             currentAdminId={session.admin?.id ?? null}
+            onRemoteAlert={playAlert}
           />
         )}
         {tab === "requests" && (
@@ -820,6 +821,7 @@ export default function StaffApp({ api }: { api: string }) {
             onPageChange={setPageId}
             canSwitch={!isStaff}
             onBadge={setRequestsBadge}
+            currentAdminId={session.admin?.id ?? null}
           />
         )}
         {tab === "tables" && (
@@ -831,6 +833,7 @@ export default function StaffApp({ api }: { api: string }) {
             onPageChange={setPageId}
             canSwitch={!isStaff}
             onBadge={setTablesBadge}
+            currentAdminId={session.admin?.id ?? null}
           />
         )}
       </main>

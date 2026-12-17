@@ -1,3 +1,60 @@
+.staff-remote-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #b9e2e0;
+  border-radius: 10px;
+  background: #eaf7f6;
+  color: #0f7b77;
+  animation: staff-remote-notice-in 0.25s ease-out;
+}
+
+.staff-remote-notice>svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.staff-remote-notice strong {
+  display: block;
+  font-size: 13px;
+}
+
+.staff-remote-notice span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.staff-remote-notice button {
+  margin-left: auto;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@keyframes staff-remote-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-remote-notice {
+    animation: none;
+  }
+}
+
 .staff-section {
   max-width: 1040px;
   margin: 0 auto;

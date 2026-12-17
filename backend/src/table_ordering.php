@@ -968,11 +968,16 @@ function table_admin_requests_list(int $pageId): never {
 
 function table_admin_request_attend(int $pageId, int $requestId, array $admin): never {
     $pdo = db();
-    table_admin_request_find($pdo, $pageId, $requestId);
+    $request = table_admin_request_find($pdo, $pageId, $requestId);
     $update = $pdo->prepare("UPDATE table_requests SET status = 'attended', attended_by = ?, attended_at = ? WHERE id = ? AND status = 'open'");
     $update->execute([$admin['id'], table_now(), $requestId]);
     if ($update->rowCount() === 0) json_response(['message' => 'Esta solicitud ya fue atendida'], 409);
     audit($admin['id'], 'attended', 'table_request', $requestId, ['page_id' => $pageId]);
+    staff_events_publish($pageId, 'request-attended', [
+        'request_id' => $requestId,
+        'request_type' => $request['type'] ?? null,
+        'table_label' => $request['table_label'] ?? null,
+    ], (int)$admin['id'], (string)($_SESSION['admin_name'] ?? ''));
     json_response(['item' => table_admin_request_payload(table_admin_request_find($pdo, $pageId, $requestId))]);
 }
 
@@ -1116,6 +1121,11 @@ function table_staff_close_table(int $tableId, array $admin): never {
         if (!empty($blocked['already_closed'])) json_response(['message' => 'La mesa ya está cerrada'], 409);
         json_response(['message' => 'Antes de cerrar la mesa atiende las solicitudes y los pedidos pendientes', 'open_requests' => $blocked['open_requests'], 'open_orders' => $blocked['open_orders']], 409);
     }
+    staff_events_publish((int)$table['page_id'], 'table-closed', [
+        'table_id' => $tableId,
+        'table_label' => $table['label'],
+        'reason' => $reason,
+    ], (int)$admin['id'], (string)($_SESSION['admin_name'] ?? ''));
     json_response(['message' => 'Mesa cerrada. La próxima persona puede abrir una sesión nueva.']);
 }
 
@@ -1512,6 +1522,11 @@ function table_routes(string $path, string $method): void {
                 if (!empty($blocked['already_closed'])) json_response(['message' => 'La mesa ya está cerrada'], 409);
                 json_response(['message' => 'Antes de cerrar la mesa atiende las solicitudes y los pedidos pendientes', 'open_requests' => $blocked['open_requests'], 'open_orders' => $blocked['open_orders']], 409);
             }
+            staff_events_publish($pageId, 'table-closed', [
+                'table_id' => (int)$tableId,
+                'table_label' => $table['label'],
+                'reason' => $reason,
+            ], (int)$admin['id'], (string)($_SESSION['admin_name'] ?? ''));
             json_response(['message' => 'Sesión de mesa cerrada. La próxima persona puede abrir una nueva.']);
         }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Armchair,
   Bell,
@@ -10,7 +10,9 @@ import {
   Receipt,
   RefreshCw,
   Users,
+  X,
 } from "lucide-react";
+import { useStaffEvents } from "./useStaffEvents";
 import "./staffservice.css";
 
 type StaffTable = {
@@ -131,6 +133,7 @@ export default function StaffTables({
   onPageChange,
   canSwitch,
   onBadge,
+  currentAdminId,
 }: {
   api: string;
   csrf?: string;
@@ -139,11 +142,18 @@ export default function StaffTables({
   onPageChange: (id: number) => void;
   canSwitch: boolean;
   onBadge?: (count: number) => void;
+  currentAdminId?: number | null;
 }) {
   const [items, setItems] = useState<StaffTable[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [remoteNotice, setRemoteNotice] = useState<{
+    title: string;
+    detail: string;
+  } | null>(null);
+  const remoteNoticeTimer = useRef<number | undefined>(undefined);
+  const refreshRef = useRef<() => void>(() => {});
   const [busy, setBusy] = useState<number | null>(null);
   const [closing, setClosing] = useState<StaffTable | null>(null);
   const [closeReason, setCloseReason] = useState("");
@@ -226,6 +236,42 @@ export default function StaffTables({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [load, pageId, expanded, loadDetail]);
+
+  refreshRef.current = () => {
+    void load(true);
+    if (expanded !== null) void loadDetail(expanded);
+  };
+
+  useEffect(
+    () => () => {
+      if (remoteNoticeTimer.current !== undefined)
+        window.clearTimeout(remoteNoticeTimer.current);
+    },
+    [],
+  );
+
+  // Aviso instantáneo cuando otro miembro del equipo cierra una mesa.
+  useStaffEvents(api, pageId, currentAdminId, (data) => {
+    if (data.type !== "table-closed") return;
+    const payload = data.payload as
+      | { table_label?: string | null; reason?: string | null }
+      | undefined;
+    const by = data.admin_name
+      ? `por ${data.admin_name}`
+      : "por otro miembro del equipo";
+    const reason = payload?.reason ? ` Motivo: ${payload.reason}.` : "";
+    setRemoteNotice({
+      title: `Mesa ${payload?.table_label || ""} cerrada`,
+      detail: `Mesa cerrada ${by}.${reason}`.replace("  ", " "),
+    });
+    if (remoteNoticeTimer.current !== undefined)
+      window.clearTimeout(remoteNoticeTimer.current);
+    remoteNoticeTimer.current = window.setTimeout(
+      () => setRemoteNotice(null),
+      9000,
+    );
+    refreshRef.current();
+  });
 
   const toggleDetail = (table: StaffTable) => {
     if (expanded === table.id) {
@@ -525,6 +571,22 @@ export default function StaffTables({
             disabled={loading}
           >
             <RefreshCw size={14} /> Reintentar
+          </button>
+        </div>
+      )}
+      {remoteNotice && (
+        <div className="staff-remote-notice" role="status" aria-live="polite">
+          <Bell size={16} />
+          <div>
+            <strong>{remoteNotice.title}</strong>
+            <span>{remoteNotice.detail}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRemoteNotice(null)}
+            aria-label="Cerrar aviso"
+          >
+            <X size={15} />
           </button>
         </div>
       )}
