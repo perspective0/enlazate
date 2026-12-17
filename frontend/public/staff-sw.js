@@ -1,5 +1,5 @@
 // Service worker de ENLÁZATE: avisos push del equipo y caché básica PWA.
-const CACHE_NAME = "enlazate-shell-v2";
+const CACHE_NAME = "enlazate-shell-v3";
 const PRECACHE = [
   "/",
   "/brand-symbol.png",

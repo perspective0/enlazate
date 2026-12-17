@@ -384,6 +384,20 @@
   flex: 1;
 }
 
+.staff-install-note {
+  margin: 0;
+  padding: 9px 4%;
+  border-bottom: 1px solid #e4eaf0;
+  background: #f4f8fb;
+  color: #4f5c69;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.staff-install-note strong {
+  color: #0c233f;
+}
+
 .staff-main {
   min-height: calc(100vh - 112px);
 }
