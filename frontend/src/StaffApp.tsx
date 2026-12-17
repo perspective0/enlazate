@@ -799,7 +799,7 @@ export default function StaffApp({ api }: { api: string }) {
           </div>
         )}
       <p className="staff-install-note">
-        Instala la app desde esta página: abre <strong>/staff</strong> en el móvil y elige «Añadir a pantalla de inicio». Así la app abre en el panel y recibe los avisos del sistema.
+        Instala la app desde esta página: abre <strong>/staff</strong> en el móvil y elige «Añadir a pantalla de inicio». Así puedes entrar al panel desde el inicio y recibir los avisos del sistema.
       </p>
       <main className="staff-main">
         {tab === "orders" && (
