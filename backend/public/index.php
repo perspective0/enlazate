@@ -4,6 +4,8 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 require dirname(__DIR__) . '/src/menu_meta.php';
 $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH) ?: '/'; $method=$_SERVER['REQUEST_METHOD']; if($path==='/api/auth/login'&&$method==='POST')rate_limit('login:'.($_SERVER['REMOTE_ADDR']??'unknown'),5,900);
 require dirname(__DIR__).'/src/table_ordering.php';
+require dirname(__DIR__).'/src/translate.php';
+translate_routes($path,$method);
 require dirname(__DIR__).'/src/staff_push.php';
 require dirname(__DIR__).'/src/staff_events.php';
 staff_push_routes($path,$method);

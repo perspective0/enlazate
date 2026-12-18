@@ -31,8 +31,10 @@ import {
 import "./tablemenu.css";
 import {
   allergenLabel,
+  autoText,
   getMenuI18n,
   tr,
+  useAutoTranslations,
   type MenuLang,
 } from "./menuExtras";
 
@@ -859,6 +861,36 @@ export default function TableMenu({
     }
   };
 
+  const autoTexts: string[] = [];
+  if (data && langState === "en") {
+    const menuI18n = getMenuI18n(data.page.content);
+    for (const category of data.page.categories) {
+      if (!menuI18n.categories?.[String(category.id)]?.name_en?.trim())
+        autoTexts.push(category.name);
+      for (const item of category.items) {
+        const meta = menuI18n.items?.[String(item.id)];
+        if (!meta?.name_en?.trim()) autoTexts.push(item.name);
+        if (item.description && !meta?.description_en?.trim())
+          autoTexts.push(item.description);
+      }
+    }
+    const rawLinks = data.page.content?.business_links?.links;
+    if (Array.isArray(rawLinks))
+      for (const link of rawLinks) {
+        const label = String(link?.label || "").trim().slice(0, 40);
+        if (label) autoTexts.push(label);
+      }
+    for (const cart of Object.values(carts || {}))
+      for (const line of cart?.items || []) autoTexts.push(line.name);
+    for (const order of orders)
+      for (const item of order.items || []) autoTexts.push(item.name);
+  }
+  const autoTranslations = useAutoTranslations(
+    api,
+    autoTexts,
+    langState === "en",
+  );
+
   if (error && !data)
     return (
       <div className="tm-page tm-state">
@@ -894,25 +926,34 @@ export default function TableMenu({
   const matches = (text: string | null | undefined) =>
     (text || "").toLowerCase().includes(needle);
   const i18n = getMenuI18n(page.content);
-  const languageEnabled = i18n.language_enabled === true;
   const allergensEnabled = i18n.allergens_enabled === true;
-  const lang: MenuLang = languageEnabled ? langState : "es";
+  const lang: MenuLang = langState;
   langRef.current = lang;
+  const lineName = (name: string) =>
+    lang === "en" ? autoText(autoTranslations, name) : name;
   const categoryName = (category: Category) =>
     lang === "en" && i18n.categories?.[String(category.id)]?.name_en?.trim()
       ? String(i18n.categories[String(category.id)].name_en)
-      : category.name;
+      : lang === "en"
+        ? autoText(autoTranslations, category.name)
+        : category.name;
   const menuCategories = page.categories
     .map((category) => {
       const displayName = categoryName(category);
       const items = category.items.map((item) => {
         const meta = i18n.items?.[String(item.id)];
         const displayItemName =
-          lang === "en" && meta?.name_en?.trim() ? meta.name_en : item.name;
+          lang === "en" && meta?.name_en?.trim()
+            ? meta.name_en
+            : lang === "en"
+              ? autoText(autoTranslations, item.name)
+              : item.name;
         const displayDescription =
           lang === "en" && meta?.description_en?.trim()
             ? meta.description_en
-            : item.description;
+            : lang === "en" && item.description
+              ? autoText(autoTranslations, item.description)
+              : item.description;
         const allergens = allergensEnabled
           ? Array.isArray(meta?.allergens)
             ? meta.allergens
@@ -1007,26 +1048,24 @@ export default function TableMenu({
           </div>
           <h1>{page.title}</h1>
           {page.subtitle && <p className="tm-subtitle">{page.subtitle}</p>}
-          {languageEnabled && (
-            <div className="tm-lang-switch" role="group" aria-label="Idioma / Language">
-              <button
-                type="button"
-                className={lang === "es" ? "is-active" : ""}
-                aria-pressed={lang === "es"}
-                onClick={() => setLang("es")}
-              >
-                ES
-              </button>
-              <button
-                type="button"
-                className={lang === "en" ? "is-active" : ""}
-                aria-pressed={lang === "en"}
-                onClick={() => setLang("en")}
-              >
-                EN
-              </button>
-            </div>
-          )}
+          <div className="tm-lang-switch" role="group" aria-label="Idioma / Language">
+            <button
+              type="button"
+              className={lang === "es" ? "is-active" : ""}
+              aria-pressed={lang === "es"}
+              onClick={() => setLang("es")}
+            >
+              ES
+            </button>
+            <button
+              type="button"
+              className={lang === "en" ? "is-active" : ""}
+              aria-pressed={lang === "en"}
+              onClick={() => setLang("en")}
+            >
+              EN
+            </button>
+          </div>
           {me && (
             <div className="tm-me-bar">
               <span className="tm-me-name">
@@ -1230,7 +1269,10 @@ export default function TableMenu({
                       {(order.items || []).map((item, index) => (
                         <li key={index}>
                           <span>
-                            {item.quantity} × {item.name}
+                            {item.quantity} ×{" "}
+                            {lang === "en"
+                              ? autoText(autoTranslations, item.name)
+                              : item.name}
                           </span>
                           {item.notes && <small>{item.notes}</small>}
                         </li>
@@ -1303,7 +1345,9 @@ export default function TableMenu({
                     rel="noopener noreferrer"
                   >
                     {businessLinkIcon(link.label, link.url)}
-                    {link.label}
+                    {lang === "en"
+                      ? tr(lang, autoText(autoTranslations, link.label))
+                      : link.label}
                   </a>
                 ))}
               </div>
@@ -1737,7 +1781,7 @@ export default function TableMenu({
                 {activeCart.items.map((line) => (
                   <li key={line.id} className="tm-cart-line">
                     <div className="tm-cart-line-text">
-                      <strong>{line.name}</strong>
+                      <strong>{lineName(line.name)}</strong>
                       <span>
                         {money(line.unit_price_dop)} {tr(lang, "c/u")} ·{" "}
                         {money(line.line_total_dop)}
@@ -1766,7 +1810,7 @@ export default function TableMenu({
                             rows={2}
                             autoFocus
                             placeholder={tr(lang, "Ej. Sin cebolla, bien cocido")}
-                            aria-label={`${tr(lang, "Nota para")} ${line.name}`}
+                            aria-label={`${tr(lang, "Nota para")} ${lineName(line.name)}`}
                           />
                           <div>
                             <button
@@ -1817,7 +1861,7 @@ export default function TableMenu({
                         type="button"
                         onClick={() => changeQuantity(line, line.quantity - 1)}
                         disabled={cartBusy || line.quantity <= 1}
-                        aria-label={`${tr(lang, "Quitar uno de")} ${line.name}`}
+                        aria-label={`${tr(lang, "Quitar uno de")} ${lineName(line.name)}`}
                       >
                         <Minus size={13} />
                       </button>
@@ -1826,7 +1870,7 @@ export default function TableMenu({
                         type="button"
                         onClick={() => changeQuantity(line, line.quantity + 1)}
                         disabled={cartBusy || line.quantity >= 20}
-                        aria-label={`${tr(lang, "Agregar uno de")} ${line.name}`}
+                        aria-label={`${tr(lang, "Agregar uno de")} ${lineName(line.name)}`}
                       >
                         <Plus size={13} />
                       </button>
@@ -1836,7 +1880,7 @@ export default function TableMenu({
                       className="tm-cart-remove"
                       onClick={() => removeLine(line)}
                       disabled={cartBusy}
-                      aria-label={`${tr(lang, "Quitar")} ${line.name} ${tr(lang, "del carrito")}`}
+                      aria-label={`${tr(lang, "Quitar")} ${lineName(line.name)} ${tr(lang, "del carrito")}`}
                     >
                       <Trash2 size={14} />
                     </button>

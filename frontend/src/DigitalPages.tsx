@@ -2405,7 +2405,6 @@ function MenuTranslationsEditor({
   onChange: (next: PageContent["menu_i18n"]) => void;
 }) {
   const value = getMenuI18n(content);
-  const languageOn = value.language_enabled === true;
   const allergensOn = value.allergens_enabled === true;
   return (
     <section className="biz-links-editor menu-i18n-editor">
@@ -2414,28 +2413,12 @@ function MenuTranslationsEditor({
           <p className="eyebrow">IDIOMA Y ALÉRGENOS</p>
           <h3>Opciones del menú</h3>
           <p className="muted">
-            Se activan solo en esta página. Los textos en inglés y los alérgenos
-            se editan en cada sección y producto.
+            El selector de idioma (Español / English) aparece siempre en el menú.
+            Los nombres y enlaces escritos en español se traducen automáticamente;
+            si escribes el texto en inglés de una sección o producto, se usa ese
+            texto. Los alérgenos se activan solo en esta página.
           </p>
         </div>
-      </div>
-      <div className="digital-publish-control">
-        <div>
-          <strong>Selector de idioma (Español / English)</strong>
-          <small>Muestra un botón para cambiar el idioma del menú.</small>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={languageOn}
-          className={`digital-switch ${languageOn ? "on" : ""}`}
-          onClick={() => onChange({ ...value, language_enabled: !languageOn })}
-          aria-label={
-            languageOn ? "Ocultar selector de idioma" : "Mostrar selector de idioma"
-          }
-        >
-          <span />
-        </button>
       </div>
       <div className="digital-publish-control">
         <div>

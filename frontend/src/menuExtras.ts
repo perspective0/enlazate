@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 export type MenuLang = "es" | "en";
 
 export type MenuItemMeta = {
@@ -244,9 +246,141 @@ const EN: Record<string, string> = {
   "Cierre solicitado. El personal debe confirmarlo.": "Close requested. The staff must confirm it.",
   "Pedido de cuenta enviado. El personal viene a la mesa.": "Bill request sent. The staff is coming to the table.",
   "Aviso enviado. El personal viene a la mesa.": "Notice sent. The staff is coming to the table.",
+  "Reseña": "Review",
+  "Reseñas": "Reviews",
+  "Cómo llegar": "Directions",
+  "Llamar": "Call",
+  "Teléfono": "Phone",
+  "Correo": "Email",
+  "Sitio web": "Website",
+  "Página web": "Website",
+  "Menú": "Menu",
+  "Pedir por WhatsApp": "Order on WhatsApp",
+  "Escríbenos": "Message us",
+  "Contáctanos": "Contact us",
+  "Ubicación": "Location",
+  "Instagram": "Instagram",
+  "Facebook": "Facebook",
+  "TikTok": "TikTok",
 };
 
 export function tr(lang: MenuLang, text: string): string {
   if (lang !== "en") return text;
   return EN[text] ?? text;
+}
+
+// Traducción automática de textos libres (platos, secciones, enlaces).
+// Se consulta /api/translate una sola vez por texto y se guarda en el navegador.
+const AUTO_TRANSLATION_KEY = "enlazate:auto-translations:v1";
+let autoTranslations: Record<string, string> = (() => {
+  try {
+    const raw = window.localStorage.getItem(AUTO_TRANSLATION_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === "object")
+      return parsed as Record<string, string>;
+  } catch {
+    // Sin almacenamiento local disponible.
+  }
+  return {};
+})();
+const pendingTranslations = new Set<string>();
+let persistTimer: number | undefined;
+
+function persistAutoTranslations() {
+  if (persistTimer) return;
+  persistTimer = window.setTimeout(() => {
+    persistTimer = undefined;
+    try {
+      const entries = Object.entries(autoTranslations).slice(-1500);
+      autoTranslations = Object.fromEntries(entries);
+      window.localStorage.setItem(
+        AUTO_TRANSLATION_KEY,
+        JSON.stringify(autoTranslations),
+      );
+    } catch {
+      // Sin almacenamiento local disponible.
+    }
+  }, 250);
+}
+
+export function useAutoTranslations(
+  api: string,
+  texts: string[],
+  enabled: boolean,
+): Record<string, string> {
+  const [, setTick] = useState(0);
+  const key = texts.join("\u0001");
+  useEffect(() => {
+    if (!enabled) return;
+    const missing = Array.from(
+      new Set(
+        texts
+          .map((text) => (text || "").trim())
+          .filter(
+            (text) =>
+              text !== "" &&
+              !(text in autoTranslations) &&
+              !pendingTranslations.has(text),
+          ),
+      ),
+    );
+    if (!missing.length) return;
+    const chunks: string[][] = [];
+    for (let index = 0; index < missing.length; index += 30)
+      chunks.push(missing.slice(index, index + 30));
+    for (const chunk of chunks) chunk.forEach((text) => pendingTranslations.add(text));
+    let cancelled = false;
+    void (async () => {
+      let changed = false;
+      for (const chunk of chunks) {
+        try {
+          const response = await fetch(`${api}/api/translate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ texts: chunk, from: "es", to: "en" }),
+          });
+          const data = await response.json().catch(() => ({}));
+          const map =
+            data && typeof data.translations === "object" && data.translations
+              ? (data.translations as Record<string, unknown>)
+              : {};
+          for (const text of chunk) {
+            const value = typeof map[text] === "string" ? String(map[text]).trim() : "";
+            if (value && value !== text) {
+              autoTranslations[text] = value;
+              changed = true;
+            }
+          }
+        } catch {
+          // Si falla la traducción, se muestra el texto original.
+        } finally {
+          chunk.forEach((text) => pendingTranslations.delete(text));
+        }
+      }
+      if (changed) {
+        persistAutoTranslations();
+        if (!cancelled) setTick((value) => value + 1);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // El contenido de `texts` queda representado por `key`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, enabled, key]);
+  return autoTranslations;
+}
+
+export function autoText(
+  translations: Record<string, string>,
+  text: string | null | undefined,
+): string {
+  const value = (text || "").trim();
+  if (!value) return "";
+  return translations[value] || value;
+}
+
+export function hasAutoText(translations: Record<string, string>, text: string): boolean {
+  const value = (text || "").trim();
+  return value !== "" && Boolean(translations[value]);
 }

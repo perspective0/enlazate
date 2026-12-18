@@ -24,7 +24,14 @@ import {
 } from "lucide-react";
 import "./digitalpage.css";
 import "./linktree.css";
-import { allergenLabel, getMenuI18n, tr, type MenuLang } from "./menuExtras";
+import {
+  allergenLabel,
+  autoText,
+  getMenuI18n,
+  tr,
+  useAutoTranslations,
+  type MenuLang,
+} from "./menuExtras";
 
 const MENU_ITEMS_PER_PAGE = 6;
 
@@ -366,6 +373,26 @@ export default function DigitalPage({
     });
   };
 
+  const autoTexts: string[] = [];
+  if (page && page.page_type === "menu" && langState === "en") {
+    const menuI18n = getMenuI18n(page.content);
+    for (const category of page.categories || []) {
+      if (!menuI18n.categories?.[String(category.id)]?.name_en?.trim())
+        autoTexts.push(category.name);
+      for (const item of category.items || []) {
+        const meta = menuI18n.items?.[String(item.id)];
+        if (!meta?.name_en?.trim()) autoTexts.push(item.name);
+        if (item.description && !meta?.description_en?.trim())
+          autoTexts.push(item.description);
+      }
+    }
+  }
+  const autoTranslations = useAutoTranslations(
+    api,
+    autoTexts,
+    Boolean(page) && page.page_type === "menu" && langState === "en",
+  );
+
   if (error)
     return (
       <div className="dp-state">
@@ -380,22 +407,26 @@ export default function DigitalPage({
   const content = page.content || {};
   const categories = page.categories || [];
   const i18n = getMenuI18n(content);
-  const languageEnabled = i18n.language_enabled === true;
   const allergensEnabled = i18n.allergens_enabled === true;
-  const lang: MenuLang = languageEnabled ? langState : "es";
+  const lang: MenuLang = langState;
   const catName = (category: MenuCategory) =>
     lang === "en" && i18n.categories?.[String(category.id)]?.name_en?.trim()
       ? String(i18n.categories[String(category.id)].name_en)
-      : category.name;
+      : lang === "en"
+        ? autoText(autoTranslations, category.name)
+        : category.name;
   const itemName = (item: MenuItem) => {
     const meta = i18n.items?.[String(item.id)];
-    return lang === "en" && meta?.name_en?.trim() ? meta.name_en : item.name;
+    if (lang === "en" && meta?.name_en?.trim()) return meta.name_en;
+    return lang === "en" ? autoText(autoTranslations, item.name) : item.name;
   };
   const itemDescription = (item: MenuItem) => {
     const meta = i18n.items?.[String(item.id)];
-    return lang === "en" && meta?.description_en?.trim()
-      ? meta.description_en
-      : item.description;
+    if (lang === "en" && meta?.description_en?.trim())
+      return meta.description_en;
+    if (lang === "en" && item.description)
+      return autoText(autoTranslations, item.description);
+    return item.description;
   };
   const itemAllergens = (item: MenuItem) => {
     if (!allergensEnabled) return [];
@@ -578,26 +609,24 @@ export default function DigitalPage({
               </div>
             ) : (
               <>
-                {languageEnabled && (
-                  <div className="dp-lang-switch" role="group" aria-label="Idioma / Language">
-                    <button
-                      type="button"
-                      className={lang === "es" ? "is-active" : ""}
-                      aria-pressed={lang === "es"}
-                      onClick={() => setLang("es")}
-                    >
-                      ES
-                    </button>
-                    <button
-                      type="button"
-                      className={lang === "en" ? "is-active" : ""}
-                      aria-pressed={lang === "en"}
-                      onClick={() => setLang("en")}
-                    >
-                      EN
-                    </button>
-                  </div>
-                )}
+                <div className="dp-lang-switch" role="group" aria-label="Idioma / Language">
+                  <button
+                    type="button"
+                    className={lang === "es" ? "is-active" : ""}
+                    aria-pressed={lang === "es"}
+                    onClick={() => setLang("es")}
+                  >
+                    ES
+                  </button>
+                  <button
+                    type="button"
+                    className={lang === "en" ? "is-active" : ""}
+                    aria-pressed={lang === "en"}
+                    onClick={() => setLang("en")}
+                  >
+                    EN
+                  </button>
+                </div>
                 {allergensEnabled && (
                   <p className="dp-allergen-note">
                     {tr(lang, "Si tienes alguna alergia, avisa al personal.")}
