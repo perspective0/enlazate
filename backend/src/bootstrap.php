@@ -58,6 +58,14 @@ function db(): PDO {
             $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = $ca !== '';
         }
         $pdo = new PDO(sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3306', getenv('DB_NAME') ?: 'enlazate'), getenv('DB_USER') ?: 'root', getenv('DB_PASSWORD') ?: '', $options);
+        // Alinea NOW()/CURRENT_TIMESTAMP de la base de datos con la zona horaria de PHP.
+        // Sin esto, en producción (TiDB en UTC) las horas salen 4 horas adelantadas.
+        try {
+            $offset = (new DateTimeImmutable('now'))->format('P');
+            $pdo->exec("SET time_zone = '" . $offset . "'");
+        } catch (Throwable $e) {
+            error_log('enlazate db time_zone: ' . $e->getMessage());
+        }
     }
     return $pdo;
 }
