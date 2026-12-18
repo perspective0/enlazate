@@ -256,17 +256,40 @@ const EN: Record<string, string> = {
   "Página web": "Website",
   "Menú": "Menu",
   "Pedir por WhatsApp": "Order on WhatsApp",
+  "Pide por WhatsApp": "Order on WhatsApp",
   "Escríbenos": "Message us",
   "Contáctanos": "Contact us",
+  "Contacto": "Contact",
   "Ubicación": "Location",
+  "WhatsApp": "WhatsApp",
   "Instagram": "Instagram",
   "Facebook": "Facebook",
   "TikTok": "TikTok",
+  "Delivery": "Delivery",
+  "Domicilio": "Delivery",
+  "Reservar": "Book",
+  "Reservar mesa": "Book a table",
+  "Reservar una mesa": "Book a table",
+  "Reservas": "Reservations",
+  "Horario": "Opening hours",
+  "Horarios": "Opening hours",
+  "Nosotros": "About us",
+  "Nuestra historia": "Our story",
+  "Visítanos": "Visit us",
+  "Síguenos en Instagram": "Follow us on Instagram",
+  "Síguenos en Facebook": "Follow us on Facebook",
+  "Nuestro TikTok": "Our TikTok",
+  "Eventos privados": "Private events",
+  "Menú infantil": "Kids menu",
 };
 
 export function tr(lang: MenuLang, text: string): string {
   if (lang !== "en") return text;
   return EN[text] ?? text;
+}
+
+export function hasFixedTranslation(text: string): boolean {
+  return Object.prototype.hasOwnProperty.call(EN, text);
 }
 
 // Traducción automática de textos libres (platos, secciones, enlaces).
@@ -319,6 +342,7 @@ export function useAutoTranslations(
           .filter(
             (text) =>
               text !== "" &&
+              !hasFixedTranslation(text) &&
               !(text in autoTranslations) &&
               !pendingTranslations.has(text),
           ),
@@ -377,7 +401,7 @@ export function autoText(
 ): string {
   const value = (text || "").trim();
   if (!value) return "";
-  return translations[value] || value;
+  return EN[value] ?? (translations[value] || value);
 }
 
 export function hasAutoText(translations: Record<string, string>, text: string): boolean {

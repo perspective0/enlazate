@@ -1,5 +1,7 @@
 # Ignore uploaded images
 /uploads/
+# Translation cache
+storage/translate/
 # Node modules
 node_modules/
 # Composer vendor folder

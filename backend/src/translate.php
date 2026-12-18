@@ -20,8 +20,106 @@ function translate_supported(string $lang): bool {
     return in_array($lang, ['es', 'en'], true);
 }
 
+// Versión del formato y de las correcciones. Cambiarla invalida la caché vieja.
+const TRANSLATE_CACHE_VERSION = 'v2';
+
+function translate_key(string $text): string {
+    $key = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text) ?? $text));
+    return trim($key, " .!?¡¿");
+}
+
+// Traducciones fijas para platos típicos y etiquetas de enlaces. Evitan
+// resultados raros de la traducción automática.
+function translate_glossary(): array {
+    static $map = null;
+    if ($map !== null) return $map;
+    $map = [
+        // Platos y secciones
+        'mangú de los tres golpes' => 'Mangú de los tres golpes (mashed plantains with salami, fried cheese and eggs)',
+        'mangú con queso y salami' => 'Mangú with cheese and salami',
+        'tostadas francesas' => 'French toast',
+        'omelette criollo' => 'Creole omelette',
+        'desayuno campesino' => 'Country breakfast',
+        'queso frito con mermelada' => 'Fried cheese with jam',
+        'chicharrón de pollo' => 'Crispy chicken bites',
+        'picadera patio' => 'Patio sampler',
+        'caldo de pescado' => 'Fish broth',
+        'la bandera dominicana' => 'La bandera dominicana (rice, beans, beef and salad)',
+        'pollo guisado' => 'Stewed chicken',
+        'pastelón de plátano maduro' => 'Ripe plantain casserole',
+        'pollo al horno' => 'Baked chicken',
+        'mofongo de chicharrón' => 'Pork rind mofongo',
+        'mofongo de yuca' => 'Cassava mofongo',
+        'costillas bbq' => 'BBQ ribs',
+        'morir soñando' => 'Morir soñando (orange juice with milk)',
+        'limonada natural' => 'Fresh lemonade',
+        'bizcocho de chocolate' => 'Chocolate cake',
+        'flan de la casa' => 'House flan',
+        'bistec a la plancha con cebolla salteada, arroz y habichuelas' => 'Grilled steak with sautéed onion, rice and stewed beans',
+        // Etiquetas de enlaces
+        'reseña' => 'Review',
+        'reseñas' => 'Reviews',
+        'cómo llegar' => 'Directions',
+        'llamar' => 'Call',
+        'teléfono' => 'Phone',
+        'correo' => 'Email',
+        'sitio web' => 'Website',
+        'página web' => 'Website',
+        'menú' => 'Menu',
+        'pedir por whatsapp' => 'Order on WhatsApp',
+        'pide por whatsapp' => 'Order on WhatsApp',
+        'escríbenos' => 'Message us',
+        'contáctanos' => 'Contact us',
+        'contacto' => 'Contact',
+        'ubicación' => 'Location',
+        'whatsapp' => 'WhatsApp',
+        'instagram' => 'Instagram',
+        'facebook' => 'Facebook',
+        'tiktok' => 'TikTok',
+        'delivery' => 'Delivery',
+        'domicilio' => 'Delivery',
+        'reservar' => 'Book',
+        'reservar mesa' => 'Book a table',
+        'reservar una mesa' => 'Book a table',
+        'reservas' => 'Reservations',
+        'horario' => 'Opening hours',
+        'horarios' => 'Opening hours',
+        'nosotros' => 'About us',
+        'nuestra historia' => 'Our story',
+        'visítanos' => 'Visit us',
+        'síguenos en instagram' => 'Follow us on Instagram',
+        'síguenos en facebook' => 'Follow us on Facebook',
+        'nuestro tiktok' => 'Our TikTok',
+        'eventos privados' => 'Private events',
+        'menú infantil' => 'Kids menu',
+    ];
+    return $map;
+}
+
+function translate_known(string $text, string $from, string $to): ?string {
+    if ($from !== 'es' || $to !== 'en') return null;
+    $map = translate_glossary();
+    return $map[translate_key($text)] ?? null;
+}
+
+function translate_postprocess(string $source, string $value): string {
+    $value = trim($value);
+    // Quita el punto final si el texto original no termina en puntuación.
+    if (!preg_match('/[.!?…]$/u', $source) && preg_match('/^[^.!?…]+\.$/u', $value)) {
+        $value = rtrim($value, '.');
+    }
+    if (stripos($source, 'habichuelas') !== false) {
+        $value = preg_replace('/\bgreen beans\b/i', 'beans', $value) ?? $value;
+    }
+    if (stripos($source, 'mermelada') !== false) {
+        $value = preg_replace('/\bconfiture\b/i', 'jam', $value) ?? $value;
+    }
+    $value = preg_replace('/\bBbq\b/', 'BBQ', $value) ?? $value;
+    return trim($value);
+}
+
 function translate_cache_file(string $text, string $from, string $to): string {
-    return translate_cache_dir() . DIRECTORY_SEPARATOR . hash('sha256', $from . '|' . $to . '|' . $text) . '.json';
+    return translate_cache_dir() . DIRECTORY_SEPARATOR . hash('sha256', TRANSLATE_CACHE_VERSION . '|' . $from . '|' . $to . '|' . $text) . '.json';
 }
 
 function translate_cache_get(string $text, string $from, string $to): ?string {
@@ -119,16 +217,25 @@ function translate_texts(array $rawTexts, string $from, string $to): array {
             $out[$text] = $text;
             continue;
         }
+        $known = translate_known($text, $from, $to);
+        if ($known !== null) {
+            if (preg_match('/[.!?]$/u', $text) && !preg_match('/[.!?]$/u', $known)) {
+                $known .= '.';
+            }
+            $out[$text] = $known;
+            continue;
+        }
         $cached = translate_cache_get($text, $from, $to);
-        if ($cached !== null) $out[$text] = $cached;
+        if ($cached !== null) $out[$text] = translate_postprocess($text, $cached);
         else $missing[] = $text;
     }
     if ($missing) {
         $fetched = translate_fetch($missing, $from, $to);
         foreach ($missing as $text) {
             if (isset($fetched[$text])) {
-                $out[$text] = $fetched[$text];
-                translate_cache_put($text, $from, $to, $fetched[$text]);
+                $value = translate_postprocess($text, $fetched[$text]);
+                $out[$text] = $value;
+                translate_cache_put($text, $from, $to, $value);
             } else {
                 $out[$text] = $text;
             }
