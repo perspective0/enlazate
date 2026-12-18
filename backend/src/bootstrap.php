@@ -45,6 +45,72 @@ function db_ca_path(): string {
     foreach ($candidates as $candidate) { if ($candidate !== '' && is_readable($candidate)) return $candidate; }
     return '';
 }
+// Corrige una sola vez las horas que guardó la base de datos antes de que su
+// zona horaria se alineara con PHP. Solo toca filas antiguas: descarta las
+// creadas después del corte y usa marcas de PHP (confirmed_at, expires_at) para
+// separar las viejas de las nuevas cuando la hora coincide con el despliegue.
+function db_fix_legacy_utc_times(PDO $pdo, int $offsetSeconds): void {
+    if ($offsetSeconds === 0) return;
+    $key = '_legacy_utc_shift_v1';
+    try {
+        $check = $pdo->prepare('SELECT 1 FROM settings WHERE setting_key = ? LIMIT 1');
+        $check->execute([$key]);
+        if ($check->fetchColumn()) return;
+    } catch (Throwable $e) {
+        error_log('enlazate db legacy times: ' . $e->getMessage());
+        return;
+    }
+    // Corte: 2026-12-17 23:09:10 hora de Santo Domingo, cuando se desplegó la
+    // corrección de zona horaria (commit 21abe4f). Una fila guardada antes de
+    // esa hora con el código viejo está en UTC; después, ya está en hora local.
+    $cutoff = '2026-12-17 23:09:10';
+    $futureLimit = date('Y-m-d H:i:s', time() + 60);
+    $seconds = abs($offsetSeconds);
+    $expr = $offsetSeconds > 0
+        ? "DATE_SUB(`%s`, INTERVAL $seconds SECOND)"
+        : "DATE_ADD(`%s`, INTERVAL $seconds SECOND)";
+    $targets = [
+        // En table_orders, confirmed_at lo escribió PHP con la hora local. Si
+        // created_at está 4 horas por delante, la fila es antigua.
+        ['table_orders', 'created_at', ' OR (confirmed_at IS NOT NULL AND created_at BETWEEN DATE_ADD(confirmed_at, INTERVAL 230 MINUTE) AND DATE_ADD(confirmed_at, INTERVAL 250 MINUTE))'],
+        ['table_order_status_history', 'created_at', ''],
+        ['table_requests', 'created_at', ''],
+        ['table_sessions', 'started_at', ''],
+        // expires_at lo escribió PHP con la hora local: 12 horas después del
+        // ingreso. Con el código viejo, joined_at quedaba 4 horas por delante
+        // y la diferencia era de unas 8 horas.
+        ['table_participants', 'joined_at', ' OR (expires_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, joined_at, expires_at) BETWEEN 455 AND 505)'],
+        ['table_carts', 'created_at', ''],
+        ['table_cart_items', 'created_at', ''],
+        ['table_session_events', 'created_at', ''],
+        ['orders', 'created_at', ''],
+        ['order_status_history', 'created_at', ''],
+        ['production_orders', 'created_at', ''],
+        ['admins', 'last_login_at', ''],
+        ['qr_scans', 'scanned_at', ''],
+        ['qr_destination_history', 'created_at', ''],
+        ['digital_page_views', 'viewed_at', ''],
+        ['digital_page_clicks', 'clicked_at', ''],
+        ['product_clicks', 'created_at', ''],
+        ['audit_logs', 'created_at', ''],
+        ['payments', 'created_at', ''],
+        ['customers', 'created_at', ''],
+    ];
+    $pdo->beginTransaction();
+    try {
+        $mark = $pdo->prepare("INSERT INTO settings (setting_key, setting_value, is_secret) VALUES (?, 'done', 1)");
+        $mark->execute([$key]);
+        foreach ($targets as [$table, $column, $extra]) {
+            $sql = "UPDATE `$table` SET `$column` = " . sprintf($expr, $column)
+                . " WHERE `$column` IS NOT NULL AND (`$column` < ? OR `$column` > ?$extra)";
+            $pdo->prepare($sql)->execute([$cutoff, $futureLimit]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('enlazate db legacy times: ' . $e->getMessage());
+    }
+}
 function db(): PDO {
     static $pdo;
     if (!$pdo) {
@@ -58,6 +124,16 @@ function db(): PDO {
             $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = $ca !== '';
         }
         $pdo = new PDO(sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3306', getenv('DB_NAME') ?: 'enlazate'), getenv('DB_USER') ?: 'root', getenv('DB_PASSWORD') ?: '', $options);
+        // Mide la hora de la base de datos antes de cambiarla: si no coincide
+        // con PHP, las filas antiguas se guardaron en otra zona horaria.
+        $legacyOffset = null;
+        try {
+            $dbNow = (string)$pdo->query('SELECT NOW()')->fetchColumn();
+            $parsed = strtotime($dbNow);
+            if ($parsed !== false) $legacyOffset = $parsed - time();
+        } catch (Throwable $e) {
+            error_log('enlazate db clock: ' . $e->getMessage());
+        }
         // Alinea NOW()/CURRENT_TIMESTAMP de la base de datos con la zona horaria de PHP.
         // Sin esto, en producción (TiDB en UTC) las horas salen 4 horas adelantadas.
         try {
@@ -65,6 +141,9 @@ function db(): PDO {
             $pdo->exec("SET time_zone = '" . $offset . "'");
         } catch (Throwable $e) {
             error_log('enlazate db time_zone: ' . $e->getMessage());
+        }
+        if ($legacyOffset !== null && abs($legacyOffset) >= 1800) {
+            db_fix_legacy_utc_times($pdo, $legacyOffset);
         }
     }
     return $pdo;
