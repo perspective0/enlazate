@@ -29,6 +29,12 @@ import {
   Link2,
 } from "lucide-react";
 import "./tablemenu.css";
+import {
+  allergenLabel,
+  getMenuI18n,
+  tr,
+  type MenuLang,
+} from "./menuExtras";
 
 type Item = {
   id: number;
@@ -308,6 +314,25 @@ export default function TableMenu({
   } | null>(null);
   const [wifiOpen, setWifiOpen] = useState(false);
   const [wifiCopied, setWifiCopied] = useState(false);
+  const [langState, setLangState] = useState<MenuLang>(() => {
+    try {
+      const saved = window.localStorage.getItem(`enlazate:lang:${slug}`);
+      if (saved === "es" || saved === "en") return saved;
+    } catch {
+      // Sin almacenamiento local disponible.
+    }
+    return (navigator.language || "es").toLowerCase().startsWith("en")
+      ? "en"
+      : "es";
+  });
+  const setLang = (next: MenuLang) => {
+    setLangState(next);
+    try {
+      window.localStorage.setItem(`enlazate:lang:${slug}`, next);
+    } catch {
+      // Sin almacenamiento local disponible.
+    }
+  };
   const orderStatusRef = useRef<Record<string, string>>({});
   const orderAlertTimer = useRef<number | undefined>(undefined);
 
@@ -811,17 +836,53 @@ export default function TableMenu({
   const needle = query.trim().toLowerCase();
   const matches = (text: string | null | undefined) =>
     (text || "").toLowerCase().includes(needle);
+  const i18n = getMenuI18n(page.content);
+  const languageEnabled = i18n.language_enabled === true;
+  const allergensEnabled = i18n.allergens_enabled === true;
+  const lang: MenuLang = languageEnabled ? langState : "es";
+  const categoryName = (category: Category) =>
+    lang === "en" && i18n.categories?.[String(category.id)]?.name_en?.trim()
+      ? String(i18n.categories[String(category.id)].name_en)
+      : category.name;
   const menuCategories = page.categories
-    .map((category) => ({
-      ...category,
-      items: !needle
-        ? category.items
-        : matches(category.name)
-          ? category.items
-          : category.items.filter(
-              (item) => matches(item.name) || matches(item.description),
-            ),
-    }))
+    .map((category) => {
+      const displayName = categoryName(category);
+      const items = category.items.map((item) => {
+        const meta = i18n.items?.[String(item.id)];
+        const displayItemName =
+          lang === "en" && meta?.name_en?.trim() ? meta.name_en : item.name;
+        const displayDescription =
+          lang === "en" && meta?.description_en?.trim()
+            ? meta.description_en
+            : item.description;
+        const allergens = allergensEnabled
+          ? Array.isArray(meta?.allergens)
+            ? meta.allergens
+            : []
+          : [];
+        return {
+          ...item,
+          displayName: displayItemName,
+          displayDescription,
+          allergens,
+        };
+      });
+      let filtered = items;
+      if (needle) {
+        const categoryMatches =
+          matches(category.name) || matches(displayName);
+        filtered = categoryMatches
+          ? items
+          : items.filter(
+              (item) =>
+                matches(item.name) ||
+                matches(item.displayName) ||
+                matches(item.description) ||
+                matches(item.displayDescription),
+            );
+      }
+      return { ...category, displayName, items: filtered };
+    })
     .filter((category) => category.items.length > 0);
   const business = page.content?.business_links || {};
   const wifiEnabled =
@@ -888,6 +949,26 @@ export default function TableMenu({
           </div>
           <h1>{page.title}</h1>
           {page.subtitle && <p className="tm-subtitle">{page.subtitle}</p>}
+          {languageEnabled && (
+            <div className="tm-lang-switch" role="group" aria-label="Idioma / Language">
+              <button
+                type="button"
+                className={lang === "es" ? "is-active" : ""}
+                aria-pressed={lang === "es"}
+                onClick={() => setLang("es")}
+              >
+                ES
+              </button>
+              <button
+                type="button"
+                className={lang === "en" ? "is-active" : ""}
+                aria-pressed={lang === "en"}
+                onClick={() => setLang("en")}
+              >
+                EN
+              </button>
+            </div>
+          )}
           {me && (
             <div className="tm-me-bar">
               <span className="tm-me-name">
@@ -927,7 +1008,7 @@ export default function TableMenu({
                 </p>
               )}
               <label className="tm-field">
-                Tu nombre
+                {tr(lang, "Tu nombre")}
                 <input
                   name="name"
                   required
@@ -937,7 +1018,8 @@ export default function TableMenu({
                 />
               </label>
               <button className="tm-primary" disabled={busy}>
-                {busy ? "Entrando…" : "Entrar a mi mesa"} <ArrowRight size={16} />
+                {busy ? tr(lang, "Entrando…") : tr(lang, "Entrar a mi mesa")}{" "}
+                <ArrowRight size={16} />
               </button>
               <button
                 type="button"
@@ -947,7 +1029,7 @@ export default function TableMenu({
                   setError("");
                 }}
               >
-                ¿Ya estabas en la mesa? Recupera tu participación
+                {tr(lang, "¿Ya estabas en la mesa? Recupera tu participación")}
               </button>
             </form>
           ) : (
@@ -1115,17 +1197,17 @@ export default function TableMenu({
           )}
           <section className="tm-service">
             <button type="button" onClick={() => openRequest("assistance")}>
-              <Bell size={16} /> Llamar al personal
+              <Bell size={16} /> {tr(lang, "Llamar al personal")}
             </button>
             <button type="button" onClick={() => openRequest("bill")}>
-              <Receipt size={16} /> Pedir la cuenta
+              <Receipt size={16} /> {tr(lang, "Pedir la cuenta")}
             </button>
           </section>
           {hasBusinessLinks && (
             <section className="tm-biz" aria-label="Enlaces del negocio">
               <div className="tm-biz-head">
-                <h2>Enlaces del negocio</h2>
-                <small>Wi‑Fi y contacto</small>
+                <h2>{tr(lang, "Enlaces del negocio")}</h2>
+                <small>{tr(lang, "Wi‑Fi y contacto")}</small>
               </div>
               <div className="tm-biz-row">
                 {showWifi && (
@@ -1316,7 +1398,14 @@ export default function TableMenu({
             <p className="tm-gate-error">{cartError}</p>
           )}
           {page.categories.length === 0 && (
-            <p className="tm-empty">El menú todavía no tiene productos.</p>
+            <p className="tm-empty">
+              {tr(lang, "El menú todavía no tiene productos.")}
+            </p>
+          )}
+          {allergensEnabled && page.categories.length > 0 && (
+            <p className="tm-allergen-note">
+              {tr(lang, "Si tienes alguna alergia, avisa al personal.")}
+            </p>
           )}
           {page.categories.length > 0 && (
             <div className="tm-menu-tools">
@@ -1325,8 +1414,8 @@ export default function TableMenu({
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Buscar en el menú"
-                  aria-label="Buscar en el menú"
+                  placeholder={tr(lang, "Buscar en el menú")}
+                  aria-label={tr(lang, "Buscar en el menú")}
                 />
                 {query && (
                   <button
@@ -1350,7 +1439,7 @@ export default function TableMenu({
                           ?.scrollIntoView({ behavior: "smooth", block: "start" })
                       }
                     >
-                      {category.name}
+                      {categoryName(category)}
                     </button>
                   ))}
                 </div>
@@ -1359,7 +1448,8 @@ export default function TableMenu({
           )}
           {needle && menuCategories.length === 0 && (
             <p className="tm-empty">
-              No encontramos platos con “{query.trim()}”. Prueba otra palabra.
+              {tr(lang, "No encontramos platos con")} “{query.trim()}”.{" "}
+              {tr(lang, "Prueba otra palabra.")}
             </p>
           )}
           {menuCategories.map((category) => (
@@ -1368,7 +1458,7 @@ export default function TableMenu({
               id={`tm-cat-${category.id}`}
               key={category.id}
             >
-              <h2>{category.name}</h2>
+              <h2>{category.displayName}</h2>
               <ul>
                 {category.items.map((item) => (
                   <li key={item.id} className="tm-item">
@@ -1377,7 +1467,7 @@ export default function TableMenu({
                     )}
                     <div className="tm-item-text">
                       <div className="tm-item-top">
-                        <strong>{item.name}</strong>
+                        <strong>{item.displayName}</strong>
                         <div className="tm-item-actions">
                           <span className="tm-price">{money(item.price_dop)}</span>
                           {item.price_dop !== null && (
@@ -1386,7 +1476,7 @@ export default function TableMenu({
                               className="tm-add"
                               onClick={() => addItem(item.id)}
                               disabled={addingId === item.id}
-                              aria-label={`Agregar ${item.name} al carrito`}
+                              aria-label={`${tr(lang, "Agregar")} ${item.displayName}`}
                             >
                               {addingId === item.id ? (
                                 <span className="tm-add-busy" />
@@ -1397,7 +1487,17 @@ export default function TableMenu({
                           )}
                         </div>
                       </div>
-                      {item.description && <p>{item.description}</p>}
+                      {item.displayDescription && (
+                        <p>{item.displayDescription}</p>
+                      )}
+                      {item.allergens.length > 0 && (
+                        <p className="tm-allergens">
+                          <span>{tr(lang, "Alérgenos")}:</span>{" "}
+                          {item.allergens
+                            .map((code) => allergenLabel(code, lang))
+                            .join(" · ")}
+                        </p>
+                      )}
                     </div>
                   </li>
                 ))}

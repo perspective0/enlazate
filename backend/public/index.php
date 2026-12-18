@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
+require dirname(__DIR__) . '/src/menu_meta.php';
 $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH) ?: '/'; $method=$_SERVER['REQUEST_METHOD']; if($path==='/api/auth/login'&&$method==='POST')rate_limit('login:'.($_SERVER['REMOTE_ADDR']??'unknown'),5,900);
 require dirname(__DIR__).'/src/table_ordering.php';
 require dirname(__DIR__).'/src/staff_push.php';
@@ -103,10 +104,13 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
     $page['content']=$page['content']?json_decode($page['content'],true):[];
     $categoryQuery=$pdo->prepare('SELECT * FROM digital_page_categories WHERE page_id=? ORDER BY sort_order,id');$categoryQuery->execute([$pageId]);$page['categories']=$categoryQuery->fetchAll();
     $itemQuery=$pdo->prepare('SELECT i.* FROM digital_page_items i JOIN digital_page_categories c ON c.id=i.category_id WHERE c.page_id=? ORDER BY c.sort_order,c.id,i.sort_order,i.id');$itemQuery->execute([$pageId]);$page['items']=$itemQuery->fetchAll();
+    $page=menu_meta_apply($page);
     json_response(['item'=>$page]);
    }
    if($method==='PATCH'){
     $d=body();$title=trim((string)($d['title']??$page['title']));$subtitle=trim((string)($d['subtitle']??$page['subtitle']??''));$content=is_array($d['content']??null)?$d['content']:($page['content']?json_decode($page['content'],true):[]);
+    $oldContent=$page['content']?json_decode($page['content'],true):[];
+    if(is_array($oldContent['menu_i18n']??null)||is_array($content['menu_i18n']??null)){$content['menu_i18n']=array_replace_recursive(is_array($oldContent['menu_i18n']??null)?$oldContent['menu_i18n']:[],is_array($content['menu_i18n']??null)?$content['menu_i18n']:[]);}
     if($title===''||mb_strlen($title)>190||mb_strlen($subtitle)>255)json_response(['message'=>'El título es obligatorio y el subtítulo no puede superar 255 caracteres'],422);
     if(isset($content['url'])&&$content['url']!==''&&(!filter_var($content['url'],FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($content['url'],PHP_URL_SCHEME)),['http','https'],true)))json_response(['message'=>'El enlace debe comenzar con http:// o https://'],422);
     if($page['page_type']==='wifi'&&trim((string)($content['network']??''))==='')json_response(['message'=>'El nombre de la red Wi-Fi es obligatorio'],422);
@@ -133,7 +137,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
    if($method==='POST'){
     $name=trim((string)($d['name']??''));if($name===''||mb_strlen($name)>120)json_response(['message'=>'El nombre de la sección es obligatorio y no puede superar 120 caracteres'],422);
     $order=(int)db()->query('SELECT COALESCE(MAX(sort_order),0)+1 FROM digital_page_categories WHERE page_id='.(int)$pageId)->fetchColumn();
-    $s=db()->prepare('INSERT INTO digital_page_categories (page_id,name,sort_order) VALUES (?,?,?)');$s->execute([$pageId,$name,$order]);$id=(int)db()->lastInsertId();audit($admin['id'],'created','digital_page_category',$id,['page_id'=>$pageId]);json_response(['id'=>$id,'name'=>$name,'sort_order'=>$order,'is_active'=>1],201);
+    $s=db()->prepare('INSERT INTO digital_page_categories (page_id,name,sort_order) VALUES (?,?,?)');$s->execute([$pageId,$name,$order]);$id=(int)db()->lastInsertId();audit($admin['id'],'created','digital_page_category',$id,['page_id'=>$pageId]);if(array_key_exists('name_en',$d))menu_meta_update($pageId,'categories',$id,menu_meta_clean_category($d));json_response(['id'=>$id,'name'=>$name,'sort_order'=>$order,'is_active'=>1],201);
    }
   }
   if(preg_match('#^/api/admin/digital-pages/(\d+)/categories/(\d+)$#',$path,$m)){
@@ -141,7 +145,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
    if($method==='PATCH'){
     $d=body();$name=trim((string)($d['name']??$category['name']));if($name===''||mb_strlen($name)>120)json_response(['message'=>'El nombre de la sección es obligatorio y no puede superar 120 caracteres'],422);
     $activeValue=$d['is_active']??$category['is_active'];if(!in_array($activeValue,[0,1,'0','1',false,true],true))json_response(['message'=>'El estado de la sección no es válido'],422);$active=in_array($activeValue,[1,'1',true],true)?1:0;$order=array_key_exists('sort_order',$d)?(int)$d['sort_order']:(int)$category['sort_order'];if($order<0)json_response(['message'=>'El orden de la sección no puede ser negativo'],422);
-    $pdo->prepare('UPDATE digital_page_categories SET name=?,is_active=?,sort_order=? WHERE id=?')->execute([$name,$active,$order,$categoryId]);audit($admin['id'],'updated','digital_page_category',$categoryId,['is_active'=>$active,'sort_order'=>$order]);json_response(['message'=>'Sección actualizada']);
+    $pdo->prepare('UPDATE digital_page_categories SET name=?,is_active=?,sort_order=? WHERE id=?')->execute([$name,$active,$order,$categoryId]);if(array_key_exists('name_en',$d)){ $meta=menu_meta_get($pageId,'categories',$categoryId);$meta['name_en']=$d['name_en'];menu_meta_update($pageId,'categories',$categoryId,menu_meta_clean_category($meta));}audit($admin['id'],'updated','digital_page_category',$categoryId,['is_active'=>$active,'sort_order'=>$order]);json_response(['message'=>'Sección actualizada']);
    }
    if($method==='DELETE'){$pdo->beginTransaction();$pdo->prepare('DELETE FROM digital_page_categories WHERE id=?')->execute([$categoryId]);audit($admin['id'],'deleted','digital_page_category',$categoryId,['page_id'=>$pageId]);$pdo->commit();json_response(['message'=>'Sección y sus productos eliminados']);}
   }
@@ -151,7 +155,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
    if($name===''||mb_strlen($name)>190)json_response(['message'=>'El nombre del producto es obligatorio y no puede superar 190 caracteres'],422);
    if($image!==''&&(!filter_var($image,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($image,PHP_URL_SCHEME)),['http','https'],true)))json_response(['message'=>'La imagen debe ser una URL HTTP o HTTPS'],422);
    $order=(int)db()->query('SELECT COALESCE(MAX(sort_order),0)+1 FROM digital_page_items WHERE category_id='.(int)$categoryId)->fetchColumn();
-   $s=db()->prepare('INSERT INTO digital_page_items (category_id,name,description,price_dop,image_url,sort_order) VALUES (?,?,?,?,?,?)');$s->execute([$categoryId,$name,$description===''?null:$description,$price,$image===''?null:$image,$order]);$id=(int)db()->lastInsertId();audit($admin['id'],'created','digital_page_item',$id,['category_id'=>$categoryId]);json_response(['id'=>$id,'name'=>$name,'description'=>$description,'price_dop'=>$price,'image_url'=>$image,'sort_order'=>$order,'is_available'=>1],201);
+   $s=db()->prepare('INSERT INTO digital_page_items (category_id,name,description,price_dop,image_url,sort_order) VALUES (?,?,?,?,?,?)');$s->execute([$categoryId,$name,$description===''?null:$description,$price,$image===''?null:$image,$order]);$id=(int)db()->lastInsertId();if(array_key_exists('name_en',$d)||array_key_exists('description_en',$d)||array_key_exists('allergens',$d))menu_meta_update($pageId,'items',$id,menu_meta_clean_item($d));audit($admin['id'],'created','digital_page_item',$id,['category_id'=>$categoryId]);json_response(['id'=>$id,'name'=>$name,'description'=>$description,'price_dop'=>$price,'image_url'=>$image,'sort_order'=>$order,'is_available'=>1],201);
   }
   if(preg_match('#^/api/admin/digital-pages/(\d+)/categories/(\d+)/items/order$#',$path,$m)&&$method==='PUT'){
    $pageId=(int)$m[1];$categoryId=(int)$m[2];$d=body();$ids=is_array($d['ids']??null)?array_map('intval',$d['ids']):[];$categoryQuery=db()->prepare('SELECT id FROM digital_page_categories WHERE id=? AND page_id=?');$categoryQuery->execute([$categoryId,$pageId]);if(!$categoryQuery->fetch())json_response(['message'=>'Sección no encontrada'],404);
@@ -166,9 +170,9 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
     if($name===''||mb_strlen($name)>190)json_response(['message'=>'El nombre del producto es obligatorio y no puede superar 190 caracteres'],422);
     if($image!==''&&(!filter_var($image,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($image,PHP_URL_SCHEME)),['http','https'],true)))json_response(['message'=>'La imagen debe ser una URL HTTP o HTTPS'],422);
     if(array_key_exists('price_dop',$d)&&$d['price_dop']!==null&&$d['price_dop']!==''&&(!is_numeric($d['price_dop'])||(float)$d['price_dop']<0))json_response(['message'=>'El precio debe ser un número igual o mayor que cero'],422);$priceValue=array_key_exists('price_dop',$d)?$d['price_dop']:$item['price_dop'];$price=($priceValue===null||$priceValue==='')?null:max(0,(float)$priceValue);$availableValue=$d['is_available']??$item['is_available'];if(!in_array($availableValue,[0,1,'0','1',false,true],true))json_response(['message'=>'La disponibilidad no es válida'],422);$available=in_array($availableValue,[1,'1',true],true)?1:0;$order=array_key_exists('sort_order',$d)?(int)$d['sort_order']:(int)$item['sort_order'];if($order<0)json_response(['message'=>'El orden del producto no puede ser negativo'],422);
-    $pdo->prepare('UPDATE digital_page_items SET name=?,description=?,price_dop=?,image_url=?,is_available=?,sort_order=? WHERE id=?')->execute([$name,$description===''?null:$description,$price,$image===''?null:$image,$available,$order,$itemId]);audit($admin['id'],'updated','digital_page_item',$itemId,['is_available'=>$available,'sort_order'=>$order]);json_response(['message'=>'Producto del menú actualizado']);
+    $pdo->prepare('UPDATE digital_page_items SET name=?,description=?,price_dop=?,image_url=?,is_available=?,sort_order=? WHERE id=?')->execute([$name,$description===''?null:$description,$price,$image===''?null:$image,$available,$order,$itemId]);if(array_key_exists('name_en',$d)||array_key_exists('description_en',$d)||array_key_exists('allergens',$d)){ $meta=menu_meta_get($pageId,'items',$itemId);foreach(['name_en','description_en','allergens'] as $key)if(array_key_exists($key,$d))$meta[$key]=$d[$key];menu_meta_update($pageId,'items',$itemId,menu_meta_clean_item($meta));}audit($admin['id'],'updated','digital_page_item',$itemId,['is_available'=>$available,'sort_order'=>$order]);json_response(['message'=>'Producto del menú actualizado']);
    }
-   if($method==='DELETE'){$pdo->beginTransaction();$pdo->prepare('DELETE FROM digital_page_items WHERE id=?')->execute([$itemId]);audit($admin['id'],'deleted','digital_page_item',$itemId,['category_id'=>$categoryId]);$pdo->commit();json_response(['message'=>'Producto del menú eliminado']);}
+   if($method==='DELETE'){$pdo->beginTransaction();$pdo->prepare('DELETE FROM digital_page_items WHERE id=?')->execute([$itemId]);menu_meta_delete($pageId,'items',$itemId);audit($admin['id'],'deleted','digital_page_item',$itemId,['category_id'=>$categoryId]);$pdo->commit();json_response(['message'=>'Producto del menú eliminado']);}
   }
  }catch(Throwable $e){if(isset($pdo)&&$pdo instanceof PDO&&$pdo->inTransaction())$pdo->rollBack();json_response(['message'=>'No se pudo completar la operación de páginas digitales'],500);}
 }

@@ -1142,3 +1142,9 @@
     animation: none;
   }
 }
+
+.dp-lang-switch{display:inline-flex;gap:4px;margin:0 0 12px;padding:3px;border-radius:999px;background:#eef4f7;width:max-content}
+.dp-lang-switch button{border:0;border-radius:999px;background:transparent;color:#415564;font:inherit;font-size:12px;font-weight:800;letter-spacing:.04em;padding:5px 12px;cursor:pointer}
+.dp-lang-switch button.is-active{background:#0c233f;color:#fff}
+.dp-allergen-note{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#fff7e8;color:#7a5412;font-size:12.5px;line-height:1.45}
+.dp-item-allergens{margin:6px 0 0;font-size:11.5px;color:#7a5412;line-height:1.45}

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import "./digitalpage.css";
 import "./linktree.css";
+import { allergenLabel, getMenuI18n, tr, type MenuLang } from "./menuExtras";
 
 const MENU_ITEMS_PER_PAGE = 6;
 
@@ -265,6 +266,25 @@ export default function DigitalPage({
   );
   const [showPass, setShowPass] = useState(false);
   const [copied, setCopied] = useState("");
+  const [langState, setLangState] = useState<MenuLang>(() => {
+    try {
+      const saved = window.localStorage.getItem(`enlazate:lang:${slug}`);
+      if (saved === "es" || saved === "en") return saved;
+    } catch {
+      // Sin almacenamiento local disponible.
+    }
+    return (navigator.language || "es").toLowerCase().startsWith("en")
+      ? "en"
+      : "es";
+  });
+  const setLang = (next: MenuLang) => {
+    setLangState(next);
+    try {
+      window.localStorage.setItem(`enlazate:lang:${slug}`, next);
+    } catch {
+      // Sin almacenamiento local disponible.
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -359,6 +379,29 @@ export default function DigitalPage({
   const meta = typeMeta[page.page_type] ?? typeMeta.contact;
   const content = page.content || {};
   const categories = page.categories || [];
+  const i18n = getMenuI18n(content);
+  const languageEnabled = i18n.language_enabled === true;
+  const allergensEnabled = i18n.allergens_enabled === true;
+  const lang: MenuLang = languageEnabled ? langState : "es";
+  const catName = (category: MenuCategory) =>
+    lang === "en" && i18n.categories?.[String(category.id)]?.name_en?.trim()
+      ? String(i18n.categories[String(category.id)].name_en)
+      : category.name;
+  const itemName = (item: MenuItem) => {
+    const meta = i18n.items?.[String(item.id)];
+    return lang === "en" && meta?.name_en?.trim() ? meta.name_en : item.name;
+  };
+  const itemDescription = (item: MenuItem) => {
+    const meta = i18n.items?.[String(item.id)];
+    return lang === "en" && meta?.description_en?.trim()
+      ? meta.description_en
+      : item.description;
+  };
+  const itemAllergens = (item: MenuItem) => {
+    if (!allergensEnabled) return [];
+    const meta = i18n.items?.[String(item.id)];
+    return Array.isArray(meta?.allergens) ? meta.allergens : [];
+  };
   const externalUrl =
     content.url && /^https?:\/\//i.test(content.url) ? content.url : "";
   const brandName = page.business_name || page.title;
@@ -535,6 +578,31 @@ export default function DigitalPage({
               </div>
             ) : (
               <>
+                {languageEnabled && (
+                  <div className="dp-lang-switch" role="group" aria-label="Idioma / Language">
+                    <button
+                      type="button"
+                      className={lang === "es" ? "is-active" : ""}
+                      aria-pressed={lang === "es"}
+                      onClick={() => setLang("es")}
+                    >
+                      ES
+                    </button>
+                    <button
+                      type="button"
+                      className={lang === "en" ? "is-active" : ""}
+                      aria-pressed={lang === "en"}
+                      onClick={() => setLang("en")}
+                    >
+                      EN
+                    </button>
+                  </div>
+                )}
+                {allergensEnabled && (
+                  <p className="dp-allergen-note">
+                    {tr(lang, "Si tienes alguna alergia, avisa al personal.")}
+                  </p>
+                )}
                 <nav className="dp-tabs" aria-label="Secciones del menú">
                   {categories.map((category) => (
                     <a
@@ -542,7 +610,7 @@ export default function DigitalPage({
                       key={category.id}
                       href={`#seccion-${category.id}`}
                     >
-                      {category.name}
+                      {catName(category)}
                       <span>{category.items?.length || 0}</span>
                     </a>
                   ))}
@@ -569,10 +637,16 @@ export default function DigitalPage({
                         <span className="dp-menu-index">
                           {String(categoryIndex + 1).padStart(2, "0")}
                         </span>
-                        <h2>{category.name}</h2>
+                        <h2>{catName(category)}</h2>
                         <span className="dp-menu-count">
                           {items.length}{" "}
-                          {items.length === 1 ? "producto" : "productos"}
+                          {lang === "en"
+                            ? items.length === 1
+                              ? "item"
+                              : "items"
+                            : items.length === 1
+                              ? "producto"
+                              : "productos"}
                         </span>
                       </header>
                       {items.length === 0 ? (
@@ -590,15 +664,23 @@ export default function DigitalPage({
                                   <img
                                     className="dp-item-img"
                                     src={item.image_url}
-                                    alt={item.name}
+                                    alt={itemName(item)}
                                     loading="lazy"
                                   />
                                 )}
                                 <div className="dp-item-copy">
-                                  <h3 className="dp-item-name">{item.name}</h3>
-                                  {item.description && (
+                                  <h3 className="dp-item-name">{itemName(item)}</h3>
+                                  {itemDescription(item) && (
                                     <p className="dp-item-desc">
-                                      {item.description}
+                                      {itemDescription(item)}
+                                    </p>
+                                  )}
+                                  {itemAllergens(item).length > 0 && (
+                                    <p className="dp-item-allergens">
+                                      {tr(lang, "Alérgenos")}:{" "}
+                                      {itemAllergens(item)
+                                        .map((code) => allergenLabel(code, lang))
+                                        .join(" · ")}
                                     </p>
                                   )}
                                 </div>
@@ -614,11 +696,11 @@ export default function DigitalPage({
                       {totalPages > 1 && (
                         <nav
                           className="dp-pager"
-                          aria-label={`Páginas de ${category.name}`}
+                          aria-label={`Páginas de ${catName(category)}`}
                         >
                           <button
                             type="button"
-                            aria-label={`Página anterior de ${category.name}`}
+                            aria-label={`Página anterior de ${catName(category)}`}
                             disabled={currentPage === 1}
                             onClick={() =>
                               setCategoryPages((pages) => ({
@@ -627,14 +709,14 @@ export default function DigitalPage({
                               }))
                             }
                           >
-                            <ChevronLeft size={15} /> Anterior
+                            <ChevronLeft size={15} /> {lang === "en" ? "Previous" : "Anterior"}
                           </button>
                           <span aria-live="polite">
                             {currentPage} / {totalPages}
                           </span>
                           <button
                             type="button"
-                            aria-label={`Página siguiente de ${category.name}`}
+                            aria-label={`Página siguiente de ${catName(category)}`}
                             disabled={currentPage === totalPages}
                             onClick={() =>
                               setCategoryPages((pages) => ({
@@ -643,7 +725,8 @@ export default function DigitalPage({
                               }))
                             }
                           >
-                            Siguiente <ChevronRight size={15} />
+                            {lang === "en" ? "Next" : "Siguiente"}{" "}
+                            <ChevronRight size={15} />
                           </button>
                         </nav>
                       )}

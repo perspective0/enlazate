@@ -31,6 +31,7 @@ import "./digitalpages.css";
 import "./digitalpagesmanagement.css";
 import "./digitalpageform.css";
 import TableManager from "./TableManager";
+import { ALLERGENS, getMenuI18n } from "./menuExtras";
 
 type PageType =
   | "menu"
@@ -65,11 +66,15 @@ type MenuItem = {
   image_url: string | null;
   sort_order: number;
   is_available: number | string;
+  name_en?: string;
+  description_en?: string;
+  allergens?: string[];
 };
 type MenuCategory = {
   id: number;
   page_id: number;
   name: string;
+  name_en?: string;
   sort_order: number;
   is_active: number | string;
 };
@@ -1374,6 +1379,17 @@ function ManagePage({
                   }
                 />
               )}
+              {isMenu && (
+                <MenuTranslationsEditor
+                  content={content}
+                  onChange={(next) =>
+                    setContent((current) => ({
+                      ...current,
+                      menu_i18n: next,
+                    }))
+                  }
+                />
+              )}
               {isLinktree && (
                 <LinkListEditor links={pageLinks} onChange={setPageLinks} />
               )}
@@ -1514,6 +1530,28 @@ function ManagePage({
                                   ? "producto"
                                   : "productos"}
                               </small>
+                            </label>
+                            <label className="digital-category-name digital-category-name-en">
+                              <span className="sr-only">Nombre en inglés</span>
+                              <input
+                                key={`${category.id}-en-${category.name_en || ""}`}
+                                defaultValue={category.name_en || ""}
+                                maxLength={120}
+                                placeholder="English name (optional)"
+                                onBlur={(event) => {
+                                  const nameEn = event.target.value.trim();
+                                  if (nameEn !== (category.name_en || ""))
+                                    void updateCategory(category, {
+                                      name_en: nameEn,
+                                    });
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    event.currentTarget.blur();
+                                  }
+                                }}
+                              />
                             </label>
                             <button
                               type="button"
@@ -2359,6 +2397,68 @@ function BusinessLinksEditor({
   );
 }
 
+function MenuTranslationsEditor({
+  content,
+  onChange,
+}: {
+  content: PageContent;
+  onChange: (next: PageContent["menu_i18n"]) => void;
+}) {
+  const value = getMenuI18n(content);
+  const languageOn = value.language_enabled === true;
+  const allergensOn = value.allergens_enabled === true;
+  return (
+    <section className="biz-links-editor menu-i18n-editor">
+      <div className="biz-links-head">
+        <div>
+          <p className="eyebrow">IDIOMA Y ALÉRGENOS</p>
+          <h3>Opciones del menú</h3>
+          <p className="muted">
+            Se activan solo en esta página. Los textos en inglés y los alérgenos
+            se editan en cada sección y producto.
+          </p>
+        </div>
+      </div>
+      <div className="digital-publish-control">
+        <div>
+          <strong>Selector de idioma (Español / English)</strong>
+          <small>Muestra un botón para cambiar el idioma del menú.</small>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={languageOn}
+          className={`digital-switch ${languageOn ? "on" : ""}`}
+          onClick={() => onChange({ ...value, language_enabled: !languageOn })}
+          aria-label={
+            languageOn ? "Ocultar selector de idioma" : "Mostrar selector de idioma"
+          }
+        >
+          <span />
+        </button>
+      </div>
+      <div className="digital-publish-control">
+        <div>
+          <strong>Mostrar alérgenos en el menú</strong>
+          <small>Muestra los alérgenos marcados en cada producto.</small>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={allergensOn}
+          className={`digital-switch ${allergensOn ? "on" : ""}`}
+          onClick={() => onChange({ ...value, allergens_enabled: !allergensOn })}
+          aria-label={
+            allergensOn ? "Ocultar alérgenos" : "Mostrar alérgenos"
+          }
+        >
+          <span />
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function MenuItemForm({
   category,
   item,
@@ -2378,6 +2478,19 @@ function MenuItemForm({
       : String(item.price_dop),
   );
   const [image, setImage] = useState(item?.image_url || "");
+  const [nameEn, setNameEn] = useState(item?.name_en || "");
+  const [descriptionEn, setDescriptionEn] = useState(
+    item?.description_en || "",
+  );
+  const [allergens, setAllergens] = useState<string[]>(
+    Array.isArray(item?.allergens) ? item.allergens : [],
+  );
+  const toggleAllergen = (code: string) =>
+    setAllergens((current) =>
+      current.includes(code)
+        ? current.filter((value) => value !== code)
+        : [...current, code],
+    );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const submit = async (event: FormEvent) => {
@@ -2390,6 +2503,9 @@ function MenuItemForm({
         description: description.trim(),
         price_dop: price === "" ? null : Number(price),
         image_url: image.trim() || null,
+        name_en: nameEn.trim(),
+        description_en: descriptionEn.trim(),
+        allergens,
       });
     } catch (reason) {
       setError(
@@ -2470,6 +2586,42 @@ function MenuItemForm({
             />
           </label>
         </div>
+        <div className="digital-item-form-grid">
+          <label>
+            Nombre en inglés (opcional)
+            <input
+              maxLength={190}
+              value={nameEn}
+              onChange={(event) => setNameEn(event.target.value)}
+              placeholder="Ej. Mashed plantains with three sides"
+            />
+          </label>
+          <label>
+            Descripción en inglés (opcional)
+            <textarea
+              rows={2}
+              value={descriptionEn}
+              onChange={(event) => setDescriptionEn(event.target.value)}
+              placeholder="Ingredients and details in English"
+            />
+          </label>
+        </div>
+        <fieldset className="digital-allergens-field">
+          <legend>Alérgenos</legend>
+          <p>Marca los que contiene este producto. Se muestran si la página los activa.</p>
+          <div className="digital-allergens-grid">
+            {ALLERGENS.map((allergen) => (
+              <label key={allergen.code}>
+                <input
+                  type="checkbox"
+                  checked={allergens.includes(allergen.code)}
+                  onChange={() => toggleAllergen(allergen.code)}
+                />
+                <span>{allergen.es}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         {image && (
           <div className="digital-item-image-preview">
             <img

@@ -85,3 +85,12 @@
 .biz-links-wifi .digital-publish-control{margin-top:0}
 .biz-links-wifi .digital-content-fields{grid-template-columns:1fr 1fr}
 @media(max-width:700px){.biz-links-list li{grid-template-columns:26px minmax(0,1fr) auto;grid-template-areas:"order label actions" "order url actions";row-gap:6px}.biz-links-order{grid-area:order}.biz-links-list li input:nth-of-type(1){grid-area:label}.biz-links-list li input:nth-of-type(2){grid-area:url}.biz-links-actions{grid-area:actions}.biz-links-wifi .digital-content-fields{grid-template-columns:1fr}}
+.digital-category-name-en{min-width:150px}
+.digital-category-name-en input{font-size:12.5px;color:#4d6475}
+.menu-i18n-editor .digital-publish-control{margin-top:10px}
+.digital-allergens-field{margin:12px 0 0;padding:10px 12px;border:1px solid #dbe3e8;border-radius:8px}
+.digital-allergens-field legend{padding:0 4px;font-size:12px;font-weight:700;color:#0c233f}
+.digital-allergens-field>p{margin:0 0 8px;font-size:11.5px;color:#63788c}
+.digital-allergens-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px 10px}
+.digital-allergens-grid label{display:flex;align-items:center;gap:6px;font-size:12px;color:#33485a;cursor:pointer}
+.digital-allergens-grid input{width:15px;height:15px;margin:0}
