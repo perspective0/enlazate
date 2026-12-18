@@ -154,7 +154,7 @@ type Order = {
   history?: { status: string; created_at: string }[];
 };
 
-const orderStatusLabel: Record<string, string> = {
+const orderStatusKey: Record<string, string> = {
   pending: "Pendiente",
   accepted: "Aceptado",
   preparing: "En preparación",
@@ -162,6 +162,11 @@ const orderStatusLabel: Record<string, string> = {
   delivered: "Entregado",
   cancelled: "Cancelado",
 };
+
+function orderStatusText(status: string, lang: MenuLang) {
+  const key = orderStatusKey[status];
+  return key ? tr(lang, key) : status;
+}
 
 const orderSteps = ["pending", "accepted", "preparing", "ready", "delivered"];
 
@@ -335,6 +340,7 @@ export default function TableMenu({
   };
   const orderStatusRef = useRef<Record<string, string>>({});
   const orderAlertTimer = useRef<number | undefined>(undefined);
+  const langRef = useRef<MenuLang>("es");
 
   const load = useCallback(
     async (quiet = false) => {
@@ -367,31 +373,36 @@ export default function TableMenu({
     );
     if (changes.length === 0) return;
     const last = changes[changes.length - 1];
+    const langNow = langRef.current;
     const reason = last.cancel_reason ? `: ${last.cancel_reason}` : ".";
     const details: Record<string, string> = {
-      accepted: "El personal aceptó tu pedido.",
-      preparing: "Tu pedido está en preparación.",
-      ready: "Tu pedido está listo. El personal lo llevará a la mesa.",
-      delivered: "Tu pedido fue entregado. ¡Buen provecho!",
-      cancelled: `Tu pedido fue cancelado${reason}`,
+      accepted: tr(langNow, "El personal aceptó tu pedido."),
+      preparing: tr(langNow, "Tu pedido está en preparación."),
+      ready: tr(langNow, "Tu pedido está listo. El personal lo llevará a la mesa."),
+      delivered: tr(langNow, "Tu pedido fue entregado. ¡Buen provecho!"),
+      cancelled: `${tr(langNow, "Tu pedido fue cancelado")}${reason}`,
     };
     const title =
-      changes.length === 1
-        ? last.status === "cancelled"
-          ? `Tu pedido #${last.order_number} cambió de estado`
-          : `Tu pedido #${last.order_number} avanzó`
-        : `${changes.length} de tus pedidos cambiaron de estado`;
+      langNow === "en"
+        ? changes.length === 1
+          ? last.status === "cancelled"
+            ? `Your order #${last.order_number} changed status`
+            : `Your order #${last.order_number} advanced`
+          : `${changes.length} of your orders changed status`
+        : changes.length === 1
+          ? last.status === "cancelled"
+            ? `Tu pedido #${last.order_number} cambió de estado`
+            : `Tu pedido #${last.order_number} avanzó`
+          : `${changes.length} de tus pedidos cambiaron de estado`;
     const detail =
       changes.length === 1
-        ? `${orderStatusLabel[last.status] || last.status}. ${
+        ? `${orderStatusText(last.status, langNow)}. ${
             details[last.status] || ""
           }`.trim()
         : changes
             .map(
               (order) =>
-                `#${order.order_number}: ${
-                  orderStatusLabel[order.status] || order.status
-                }`,
+                `#${order.order_number}: ${orderStatusText(order.status, langNow)}`,
             )
             .join(" · ");
     setOrderAlert({
@@ -451,7 +462,9 @@ export default function TableMenu({
         setData(payload);
         if (readToken(storageKey) && !payload.me) {
           writeToken(storageKey, "");
-          setNotice("Tu participación caducó. Entra otra vez con tu nombre.");
+          setNotice(
+            tr(langRef.current, "Tu participación caducó. Entra otra vez con tu nombre."),
+          );
         }
         document.title = `${payload.table.label} · ${payload.page.title}`;
       })
@@ -494,7 +507,9 @@ export default function TableMenu({
         if (!(reason instanceof ApiError) || reason.status !== 401) return;
         writeToken(storageKey, "");
         setData((current) => (current ? { ...current, me: null } : current));
-        setNotice("Tu participación caducó por inactividad. Entra otra vez.");
+        setNotice(
+          tr(langRef.current, "Tu participación caducó por inactividad. Entra otra vez."),
+        );
       });
     };
     const liveTimer = window.setInterval(() => {
@@ -591,7 +606,11 @@ export default function TableMenu({
       });
       writeToken(storageKey, result.token);
       setShowRecoveryForm(false);
-      setNotice(`Recuperaste tu participación como ${result.participant.display_name}.`);
+      setNotice(
+        langRef.current === "en"
+          ? `You recovered your session as ${result.participant.display_name}.`
+          : `Recuperaste tu participación como ${result.participant.display_name}.`,
+      );
       await load(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No pudimos verificarte");
@@ -601,11 +620,24 @@ export default function TableMenu({
   };
 
   const leaveDevice = () => {
-    if (!window.confirm("¿Quitar este dispositivo de la mesa? Podrás volver con tu código de recuperación.")) return;
+    if (
+      !window.confirm(
+        tr(
+          langRef.current,
+          "¿Quitar este dispositivo de la mesa? Podrás volver con tu código de recuperación.",
+        ),
+      )
+    )
+      return;
     writeToken(storageKey, "");
     setRecovery("");
     setData((current) => (current ? { ...current, me: null } : current));
-    setNotice("Dispositivo desconectado. Usa tu código de recuperación para volver.");
+    setNotice(
+      tr(
+        langRef.current,
+        "Dispositivo desconectado. Usa tu código de recuperación para volver.",
+      ),
+    );
   };
 
   const addItem = async (itemId: number) => {
@@ -709,7 +741,9 @@ export default function TableMenu({
     if (!cart || cart.items.length === 0) return;
     if (
       !window.confirm(
-        `¿Enviar el pedido por ${money(cart.subtotal_dop)}? Después no se puede cambiar.`,
+        langRef.current === "en"
+          ? `Send the order for ${money(cart.subtotal_dop)}? You cannot change it after sending.`
+          : `¿Enviar el pedido por ${money(cart.subtotal_dop)}? Después no se puede cambiar.`,
       )
     )
       return;
@@ -840,6 +874,7 @@ export default function TableMenu({
   const languageEnabled = i18n.language_enabled === true;
   const allergensEnabled = i18n.allergens_enabled === true;
   const lang: MenuLang = languageEnabled ? langState : "es";
+  langRef.current = lang;
   const categoryName = (category: Category) =>
     lang === "en" && i18n.categories?.[String(category.id)]?.name_en?.trim()
       ? String(i18n.categories[String(category.id)].name_en)
@@ -975,7 +1010,7 @@ export default function TableMenu({
                 <ShieldCheck size={13} /> {me.display_name}
               </span>
               <button type="button" className="tm-me-leave" onClick={leaveDevice}>
-                <LogOut size={12} /> Quitar dispositivo
+                <LogOut size={12} /> {tr(lang, "Quitar dispositivo")}
               </button>
             </div>
           )}
@@ -988,18 +1023,22 @@ export default function TableMenu({
           {error && <p className="tm-gate-error">{error}</p>}
           {!showRecoveryForm ? (
             <form className="tm-gate-card" onSubmit={enter}>
-              <p className="tm-eyebrow">SERVICIO EN MESA</p>
+              <p className="tm-eyebrow">{tr(lang, "SERVICIO EN MESA")}</p>
               <h2>
                 {session
-                  ? "Únete a la mesa"
-                  : "Abre esta mesa para pedir"}
+                  ? tr(lang, "Únete a la mesa")
+                  : tr(lang, "Abre esta mesa para pedir")}
               </h2>
               <p className="tm-gate-text">
                 {session
-                  ? `La mesa está abierta con ${participants.length} ${
-                      participants.length === 1 ? "persona" : "personas"
-                    }. Escribe tu nombre para entrar.`
-                  : "Escribe tu nombre. No necesitas cuenta, correo ni contraseña."}
+                  ? lang === "en"
+                    ? `The table is open with ${participants.length} ${
+                        participants.length === 1 ? "person" : "people"
+                      }. Enter your name to join.`
+                    : `La mesa está abierta con ${participants.length} ${
+                        participants.length === 1 ? "persona" : "personas"
+                      }. Escribe tu nombre para entrar.`
+                  : tr(lang, "Escribe tu nombre. No necesitas cuenta, correo ni contraseña.")}
               </p>
               {participants.length > 0 && (
                 <p className="tm-people">
@@ -1034,17 +1073,17 @@ export default function TableMenu({
             </form>
           ) : (
             <form className="tm-gate-card" onSubmit={recover}>
-              <p className="tm-eyebrow">RECUPERAR PARTICIPACIÓN</p>
-              <h2>Entrar desde otro dispositivo</h2>
+              <p className="tm-eyebrow">{tr(lang, "RECUPERAR PARTICIPACIÓN")}</p>
+              <h2>{tr(lang, "Entrar desde otro dispositivo")}</h2>
               <p className="tm-gate-text">
-                Usa el nombre y el código de 6 dígitos que viste al entrar.
+                {tr(lang, "Usa el nombre y el código de 6 dígitos que viste al entrar.")}
               </p>
               <label className="tm-field">
-                Tu nombre
+                {tr(lang, "Tu nombre")}
                 <input name="name" required maxLength={40} placeholder="Ej. Ana" />
               </label>
               <label className="tm-field">
-                Código de recuperación
+                {tr(lang, "Código de recuperación")}
                 <input
                   name="code"
                   required
@@ -1055,7 +1094,7 @@ export default function TableMenu({
                 />
               </label>
               <button className="tm-primary" disabled={busy}>
-                {busy ? "Verificando…" : "Recuperar mi participación"}
+                {busy ? tr(lang, "Verificando…") : tr(lang, "Recuperar mi participación")}
               </button>
               <button
                 type="button"
@@ -1065,7 +1104,7 @@ export default function TableMenu({
                   setError("");
                 }}
               >
-                Volver
+                {tr(lang, "Volver")}
               </button>
             </form>
           )}
@@ -1104,7 +1143,7 @@ export default function TableMenu({
               <button
                 type="button"
                 onClick={() => setOrderAlert(null)}
-                aria-label="Cerrar aviso del pedido"
+                                  aria-label={tr(lang, "Cerrar aviso del pedido")}
               >
                 <X size={14} />
               </button>
@@ -1114,18 +1153,24 @@ export default function TableMenu({
             <div className="tm-order-sent" role="status">
               <CheckCircle2 size={20} />
               <div>
-                <strong>Pedido #{sentOrder.order_number} enviado</strong>
+                <strong>
+                  {lang === "en"
+                    ? `Order #${sentOrder.order_number} sent`
+                    : `Pedido #${sentOrder.order_number} enviado`}
+                </strong>
                 <p>
                   {sentOrder.items.length}{" "}
-                  {sentOrder.items.length === 1 ? "producto" : "productos"} ·{" "}
-                  {money(sentOrder.total_dop)} · Queda pendiente hasta que el
-                  personal lo acepte.
+                  {sentOrder.items.length === 1
+                    ? tr(lang, "producto")
+                    : tr(lang, "productos")}{" "}
+                  · {money(sentOrder.total_dop)} ·{" "}
+                  {tr(lang, "Queda pendiente hasta que el personal lo acepte.")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSentOrder(null)}
-                aria-label="Cerrar confirmación"
+                aria-label={tr(lang, "Cerrar confirmación")}
               >
                 <X size={14} />
               </button>
@@ -1133,7 +1178,7 @@ export default function TableMenu({
           )}
           {orders.length > 0 && (
             <section className="tm-orders">
-              <h2>Tus pedidos</h2>
+              <h2>{tr(lang, "Tus pedidos")}</h2>
               {orders.map((order) => {
                 const stepIndex = orderSteps.indexOf(order.status);
                 return (
@@ -1144,13 +1189,13 @@ export default function TableMenu({
                     <div className="tm-order-top">
                       <strong>#{order.order_number}</strong>
                       <span className={`tm-order-status ${order.status}`}>
-                        {orderStatusLabel[order.status] || order.status}
+                        {orderStatusText(order.status, lang)}
                       </span>
                     </div>
                     <p className="tm-order-meta">
                       {order.mode === "shared"
-                        ? "Compartido de la mesa"
-                        : "Mi pedido"}{" "}
+                        ? tr(lang, "Compartido de la mesa")
+                        : tr(lang, "Mi pedido")}{" "}
                       · {orderTime(order.created_at)} ·{" "}
                       {money(order.total_dop)}
                     </p>
@@ -1166,7 +1211,7 @@ export default function TableMenu({
                     </ul>
                     {order.status === "cancelled" ? (
                       <p className="tm-order-cancel">
-                        Cancelado
+                        {tr(lang, "Cancelado")}
                         {order.cancel_reason
                           ? `: ${order.cancel_reason}`
                           : "."}
@@ -1185,7 +1230,7 @@ export default function TableMenu({
                             }
                           >
                             <i />
-                            <span>{orderStatusLabel[step]}</span>
+                            <span>{orderStatusText(step, lang)}</span>
                           </li>
                         ))}
                       </ol>
@@ -1204,7 +1249,7 @@ export default function TableMenu({
             </button>
           </section>
           {hasBusinessLinks && (
-            <section className="tm-biz" aria-label="Enlaces del negocio">
+            <section className="tm-biz" aria-label={tr(lang, "Enlaces del negocio")}>
               <div className="tm-biz-head">
                 <h2>{tr(lang, "Enlaces del negocio")}</h2>
                 <small>{tr(lang, "Wi‑Fi y contacto")}</small>
@@ -1246,15 +1291,15 @@ export default function TableMenu({
                   <p className="tm-request-open" key={request.id}>
                     <span>
                       {request.type === "bill"
-                        ? "Cuenta pedida"
+                        ? tr(lang, "Cuenta pedida")
                         : request.type === "close"
-                          ? "Cierre pedido"
-                          : "Asistencia pedida"}
+                          ? tr(lang, "Cierre pedido")
+                          : tr(lang, "Asistencia pedida")}
                     </span>
                     <small>
                       {request.scope === "shared"
-                        ? "Toda la mesa"
-                        : "Solo para ti"}{" "}
+                        ? tr(lang, "Toda la mesa")
+                        : tr(lang, "Solo para ti")}{" "}
                       · {orderTime(request.created_at)}
                     </small>
                   </p>
@@ -1266,13 +1311,13 @@ export default function TableMenu({
               <header>
                 <strong>
                   {requestType === "bill"
-                    ? "Pedir la cuenta"
-                    : "Llamar al personal"}
+                    ? tr(lang, "Pedir la cuenta")
+                    : tr(lang, "Llamar al personal")}
                 </strong>
                 <button
                   type="button"
                   onClick={() => setRequestOpen(false)}
-                  aria-label="Cerrar solicitud"
+                  aria-label={tr(lang, "Cerrar solicitud")}
                 >
                   <X size={16} />
                 </button>
@@ -1280,29 +1325,35 @@ export default function TableMenu({
               {requestType === "bill" && (
                 <div className="tm-bill">
                   {billLoading ? (
-                    <p className="tm-bill-state">Calculando el consumo…</p>
+                    <p className="tm-bill-state">
+                      {tr(lang, "Calculando el consumo…")}
+                    </p>
                   ) : billError ? (
                     <p className="tm-bill-state">{billError}</p>
                   ) : bill ? (
                     <>
                       <div className="tm-bill-row">
-                        <span>Tu consumo</span>
+                        <span>{tr(lang, "Tu consumo")}</span>
                         <strong>{money(bill.individual.total_dop)}</strong>
                         <small>
                           {bill.individual.orders}{" "}
-                          {bill.individual.orders === 1 ? "pedido" : "pedidos"}
+                          {bill.individual.orders === 1
+                            ? tr(lang, "pedido")
+                            : tr(lang, "pedidos")}
                         </small>
                       </div>
                       <div className="tm-bill-row total">
-                        <span>Total de la mesa</span>
+                        <span>{tr(lang, "Total de la mesa")}</span>
                         <strong>{money(bill.table.total_dop)}</strong>
                         <small>
                           {bill.table.orders}{" "}
-                          {bill.table.orders === 1 ? "pedido" : "pedidos"} ·{" "}
-                          {bill.table.participants.length}{" "}
+                          {bill.table.orders === 1
+                            ? tr(lang, "pedido")
+                            : tr(lang, "pedidos")}{" "}
+                          · {bill.table.participants.length}{" "}
                           {bill.table.participants.length === 1
-                            ? "persona"
-                            : "personas"}
+                            ? tr(lang, "persona")
+                            : tr(lang, "personas")}
                         </small>
                       </div>
                       {(bill.table.participants.length > 0 ||
@@ -1316,7 +1367,7 @@ export default function TableMenu({
                           ))}
                           {bill.table.shared_total_dop > 0 && (
                             <li className="shared">
-                              <span>Pedidos compartidos</span>
+                              <span>{tr(lang, "Pedidos compartidos")}</span>
                               <strong>
                                 {money(bill.table.shared_total_dop)}
                               </strong>
@@ -1332,8 +1383,11 @@ export default function TableMenu({
                           request.type === "close" && request.status === "open",
                       ) ? (
                         <p className="tm-close-pending">
-                          <DoorOpen size={13} /> Cierre solicitado. Espera a
-                          que el personal lo confirme.
+                          <DoorOpen size={13} />{" "}
+                          {tr(
+                            lang,
+                            "Cierre solicitado. Espera a que el personal lo confirme.",
+                          )}
                         </p>
                       ) : (
                         <button
@@ -1344,7 +1398,8 @@ export default function TableMenu({
                           }
                           disabled={requestBusy}
                         >
-                          <DoorOpen size={14} /> Solicitar el cierre de la mesa
+                          <DoorOpen size={14} />{" "}
+                          {tr(lang, "Solicitar el cierre de la mesa")}
                         </button>
                       )}
                       {requestError && (
@@ -1354,31 +1409,31 @@ export default function TableMenu({
                   ) : null}
                 </div>
               )}
-              <p>¿Para quién es la solicitud?</p>
+              <p>{tr(lang, "¿Para quién es la solicitud?")}</p>
               <div className="tm-request-scope">
                 <button
                   type="button"
                   className={requestScope === "individual" ? "is-active" : ""}
                   onClick={() => setRequestScope("individual")}
                 >
-                  Solo para mí
+                  {tr(lang, "Solo para mí")}
                 </button>
                 <button
                   type="button"
                   className={requestScope === "shared" ? "is-active" : ""}
                   onClick={() => setRequestScope("shared")}
                 >
-                  Toda la mesa
+                  {tr(lang, "Toda la mesa")}
                 </button>
               </div>
               <label className="tm-field">
-                Nota (opcional)
+                {tr(lang, "Nota (opcional)")}
                 <textarea
                   value={requestNote}
                   onChange={(event) => setRequestNote(event.target.value)}
                   maxLength={255}
                   rows={2}
-                  placeholder="Ej. Traer la cuenta por separado"
+                  placeholder={tr(lang, "Ej. Traer la cuenta por separado")}
                 />
               </label>
               {requestError && (
@@ -1390,7 +1445,7 @@ export default function TableMenu({
                 onClick={() => void sendRequest()}
                 disabled={requestBusy}
               >
-                {requestBusy ? "Enviando…" : "Enviar solicitud"}
+                {requestBusy ? tr(lang, "Enviando…") : tr(lang, "Enviar solicitud")}
               </button>
             </div>
           )}
@@ -1421,14 +1476,14 @@ export default function TableMenu({
                   <button
                     type="button"
                     onClick={() => setQuery("")}
-                    aria-label="Limpiar búsqueda"
+                    aria-label={tr(lang, "Limpiar búsqueda")}
                   >
                     <X size={14} />
                   </button>
                 )}
               </label>
               {!needle && (
-                <div className="tm-cats" role="group" aria-label="Categorías">
+                <div className="tm-cats" role="group" aria-label={tr(lang, "Categorías")}>
                   {page.categories.map((category) => (
                     <button
                       type="button"
@@ -1522,7 +1577,9 @@ export default function TableMenu({
             {savedCount}
           </span>
           <span className="tm-cart-bar-text">
-            {cartMode === "shared" ? "Carrito de la mesa" : "Mi carrito"}
+            {cartMode === "shared"
+              ? tr(lang, "Carrito de la mesa")
+              : tr(lang, "Mi carrito")}
           </span>
           <strong>{money(activeCart.subtotal_dop)}</strong>
         </button>
@@ -1543,14 +1600,14 @@ export default function TableMenu({
           >
             <header className="tm-cart-head">
               <div>
-                <p className="tm-eyebrow">ENLACES DEL NEGOCIO</p>
+                <p className="tm-eyebrow">{tr(lang, "ENLACES DEL NEGOCIO")}</p>
                 <h2>Wi‑Fi</h2>
               </div>
               <button
                 type="button"
                 className="tm-cart-close"
                 onClick={() => setWifiOpen(false)}
-                aria-label="Cerrar Wi‑Fi"
+                aria-label={tr(lang, "Cerrar Wi‑Fi")}
               >
                 <X size={18} />
               </button>
@@ -1560,22 +1617,24 @@ export default function TableMenu({
                 <Wifi size={20} />
               </span>
               <div className="tm-wifi-info">
-                <small>Red</small>
+                <small>{tr(lang, "Red")}</small>
                 <strong>{wifiNetwork}</strong>
                 {wifiPassword && (
                   <div className="tm-wifi-pass">
                     <code>{wifiPassword}</code>
                     <button type="button" onClick={() => void copyWifi()}>
                       {wifiCopied ? <Check size={14} /> : <Copy size={14} />}
-                      {wifiCopied ? "Copiada" : "Copiar"}
+                      {wifiCopied ? tr(lang, "Copiada") : tr(lang, "Copiar")}
                     </button>
                   </div>
                 )}
               </div>
             </div>
             <p className="tm-wifi-hint">
-              Abre los ajustes de Wi‑Fi de tu teléfono, elige la red y escribe la
-              contraseña.
+              {tr(
+                lang,
+                "Abre los ajustes de Wi‑Fi de tu teléfono, elige la red y escribe la contraseña.",
+              )}
             </p>
           </div>
         </div>
@@ -1587,18 +1646,18 @@ export default function TableMenu({
             className="tm-cart-sheet"
             role="dialog"
             aria-modal="true"
-            aria-label="Carrito"
+            aria-label={tr(lang, "Carrito")}
           >
             <header className="tm-cart-head">
               <div>
-                <p className="tm-eyebrow">TU PEDIDO</p>
+                <p className="tm-eyebrow">{tr(lang, "TU PEDIDO")}</p>
                 <h2>{table.label}</h2>
               </div>
               <button
                 type="button"
                 className="tm-cart-close"
                 onClick={() => setCartOpen(false)}
-                aria-label="Cerrar carrito"
+                aria-label={tr(lang, "Cerrar carrito")}
               >
                 <X size={18} />
               </button>
@@ -1617,7 +1676,7 @@ export default function TableMenu({
                   setNoteDraft("");
                 }}
               >
-                Mi carrito
+                {tr(lang, "Mi carrito")}
               </button>
               <button
                 type="button"
@@ -1631,17 +1690,19 @@ export default function TableMenu({
                   setNoteDraft("");
                 }}
               >
-                Compartido de la mesa
+                {tr(lang, "Compartido de la mesa")}
               </button>
             </div>
             <p className="tm-cart-hint">
               {cartMode === "shared"
-                ? "Todos en la mesa ven y editan este carrito."
-                : "Solo tú ves y editas este carrito."}
+                ? tr(lang, "Todos en la mesa ven y editan este carrito.")
+                : tr(lang, "Solo tú ves y editas este carrito.")}
             </p>
 
             {activeCart.items.length === 0 ? (
-              <p className="tm-cart-empty">Todavía no hay productos aquí.</p>
+              <p className="tm-cart-empty">
+                {tr(lang, "Todavía no hay productos aquí.")}
+              </p>
             ) : (
               <ul className="tm-cart-lines">
                 {activeCart.items.map((line) => (
@@ -1649,16 +1710,20 @@ export default function TableMenu({
                     <div className="tm-cart-line-text">
                       <strong>{line.name}</strong>
                       <span>
-                        {money(line.unit_price_dop)} c/u ·{" "}
+                        {money(line.unit_price_dop)} {tr(lang, "c/u")} ·{" "}
                         {money(line.line_total_dop)}
                       </span>
                       {cartMode === "shared" && line.added_by && (
-                        <small>Agregado por {line.added_by}</small>
+                        <small>
+                          {tr(lang, "Agregado por")} {line.added_by}
+                        </small>
                       )}
                       {!line.available && (
                         <small className="tm-cart-warning">
-                          Este producto ya no está disponible. Quítalo para
-                          enviar el pedido.
+                          {tr(
+                            lang,
+                            "Este producto ya no está disponible. Quítalo para enviar el pedido.",
+                          )}
                         </small>
                       )}
                       {noteLineId === line.id ? (
@@ -1671,8 +1736,8 @@ export default function TableMenu({
                             maxLength={255}
                             rows={2}
                             autoFocus
-                            placeholder="Ej. Sin cebolla, bien cocido"
-                            aria-label={`Nota para ${line.name}`}
+                            placeholder={tr(lang, "Ej. Sin cebolla, bien cocido")}
+                            aria-label={`${tr(lang, "Nota para")} ${line.name}`}
                           />
                           <div>
                             <button
@@ -1683,14 +1748,16 @@ export default function TableMenu({
                               }}
                               disabled={noteBusy}
                             >
-                              Cancelar
+                              {tr(lang, "Cancelar")}
                             </button>
                             <button
                               type="button"
                               onClick={() => void saveNote(line, noteDraft)}
                               disabled={noteBusy}
                             >
-                              {noteBusy ? "Guardando…" : "Guardar nota"}
+                              {noteBusy
+                                ? tr(lang, "Guardando…")
+                                : tr(lang, "Guardar nota")}
                             </button>
                           </div>
                         </div>
@@ -1709,7 +1776,9 @@ export default function TableMenu({
                               setNoteDraft(line.notes || "");
                             }}
                           >
-                            {line.notes ? "Editar nota" : "Agregar nota"}
+                            {line.notes
+                              ? tr(lang, "Editar nota")
+                              : tr(lang, "Agregar nota")}
                           </button>
                         </>
                       )}
@@ -1719,7 +1788,7 @@ export default function TableMenu({
                         type="button"
                         onClick={() => changeQuantity(line, line.quantity - 1)}
                         disabled={cartBusy || line.quantity <= 1}
-                        aria-label={`Quitar uno de ${line.name}`}
+                        aria-label={`${tr(lang, "Quitar uno de")} ${line.name}`}
                       >
                         <Minus size={13} />
                       </button>
@@ -1728,7 +1797,7 @@ export default function TableMenu({
                         type="button"
                         onClick={() => changeQuantity(line, line.quantity + 1)}
                         disabled={cartBusy || line.quantity >= 20}
-                        aria-label={`Agregar uno de ${line.name}`}
+                        aria-label={`${tr(lang, "Agregar uno de")} ${line.name}`}
                       >
                         <Plus size={13} />
                       </button>
@@ -1738,7 +1807,7 @@ export default function TableMenu({
                       className="tm-cart-remove"
                       onClick={() => removeLine(line)}
                       disabled={cartBusy}
-                      aria-label={`Quitar ${line.name} del carrito`}
+                      aria-label={`${tr(lang, "Quitar")} ${line.name} ${tr(lang, "del carrito")}`}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -1749,13 +1818,13 @@ export default function TableMenu({
 
             {activeCart.items.length > 0 && (
               <label className="tm-field">
-                Nota para el personal (opcional)
+                {tr(lang, "Nota para el personal (opcional)")}
                 <textarea
                   value={cartNote}
                   onChange={(event) => setCartNote(event.target.value)}
                   maxLength={255}
                   rows={2}
-                  placeholder="Ej. Sin cebolla, traer todo junto"
+                  placeholder={tr(lang, "Ej. Sin cebolla, traer todo junto")}
                 />
               </label>
             )}
@@ -1763,7 +1832,7 @@ export default function TableMenu({
             {cartError && <p className="tm-gate-error">{cartError}</p>}
 
             <div className="tm-cart-total">
-              <span>Total</span>
+              <span>{tr(lang, "Total")}</span>
               <strong>{money(activeCart.subtotal_dop)}</strong>
             </div>
             <button
@@ -1777,12 +1846,14 @@ export default function TableMenu({
               }
             >
               {cartBusy
-                ? "Enviando…"
-                : `Enviar pedido · ${money(activeCart.subtotal_dop)}`}
+                ? tr(lang, "Enviando…")
+                : `${tr(lang, "Enviar pedido")} · ${money(activeCart.subtotal_dop)}`}
             </button>
             <p className="tm-cart-note">
-              El pedido queda pendiente hasta que el personal lo acepte. Los
-              precios se confirman en el restaurante.
+              {tr(
+                lang,
+                "El pedido queda pendiente hasta que el personal lo acepte. Los precios se confirman en el restaurante.",
+              )}
             </p>
           </div>
         </div>
@@ -1790,7 +1861,7 @@ export default function TableMenu({
 
       <footer className="tm-footer">
         <span className="tm-footer-table">{table.label}</span>
-        <span>Menú digital · ENLÁZATE</span>
+        <span>{tr(lang, "Menú digital · ENLÁZATE")}</span>
       </footer>
     </div>
   );
