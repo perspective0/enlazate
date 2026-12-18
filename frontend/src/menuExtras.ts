@@ -106,6 +106,7 @@ const EN: Record<string, string> = {
   "Código de recuperación": "Recovery code",
   "Verificando…": "Checking…",
   "Recuperar mi participación": "Recover my session",
+  "La mesa se cerró. Gracias por tu visita.": "The table is closed. Thank you for visiting.",
   "Tu participación caducó. Entra otra vez con tu nombre.": "Your session expired. Enter again with your name.",
   "Tu participación caducó por inactividad. Entra otra vez.": "Your session expired from inactivity. Enter again.",
   "¿Quitar este dispositivo de la mesa? Podrás volver con tu código de recuperación.": "Remove this device from the table? You can return with your recovery code.",

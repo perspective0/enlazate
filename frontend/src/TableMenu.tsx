@@ -464,8 +464,14 @@ export default function TableMenu({
         setData(payload);
         if (readToken(storageKey) && !payload.me) {
           writeToken(storageKey, "");
+          setRecovery("");
           setNotice(
-            tr(langRef.current, "Tu participación caducó. Entra otra vez con tu nombre."),
+            tr(
+              langRef.current,
+              !payload.session
+                ? "La mesa se cerró. Gracias por tu visita."
+                : "Tu participación caducó. Entra otra vez con tu nombre.",
+            ),
           );
         }
         document.title = `${payload.table.label} · ${payload.page.title}`;
@@ -483,6 +489,49 @@ export default function TableMenu({
     };
   }, [base, storageKey]);
 
+  // Termina la participación en este móvil: borra el token y los datos
+  // locales, y deja la pantalla lista para entrar de nuevo.
+  const endSession = useCallback(
+    (closed: boolean) => {
+      writeToken(storageKey, "");
+      setRecovery("");
+      setData((current) =>
+        current
+          ? { ...current, me: null, session: closed ? null : current.session }
+          : current,
+      );
+      setCarts(null);
+      setCartOpen(false);
+      setBill(null);
+      setRequestOpen(false);
+      setSentOrder(null);
+      setOrderAlert(null);
+      setNotice(
+        tr(
+          langRef.current,
+          closed
+            ? "La mesa se cerró. Gracias por tu visita."
+            : "Tu participación caducó por inactividad. Entra otra vez.",
+        ),
+      );
+    },
+    [storageKey],
+  );
+
+  // Confirma con el servidor si la sesión de la mesa sigue abierta. Si el
+  // personal la cerró, limpia la sesión del móvil.
+  const checkSession = useCallback(async () => {
+    if (!readToken(storageKey)) return;
+    try {
+      const payload = await load(true);
+      if (readToken(storageKey) && !payload.me) {
+        endSession(!payload.session);
+      }
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 401) endSession(false);
+    }
+  }, [endSession, load, storageKey]);
+
   // Pide pedidos y solicitudes juntos para actualizar la pantalla en vivo.
   const loadLive = useCallback(async () => {
     try {
@@ -494,38 +543,35 @@ export default function TableMenu({
       setOrders(payload.orders || []);
       applyOrders(payload.orders || []);
       setRequests(payload.requests || []);
-    } catch {
-      /* el seguimiento se reintenta en el próximo ciclo */
+    } catch (reason) {
+      // 401 o 409: la mesa se cerró o la participación caducó. Se confirma
+      // con el estado público para mostrar el aviso correcto.
+      if (
+        reason instanceof ApiError &&
+        (reason.status === 401 || reason.status === 409)
+      ) {
+        await checkSession();
+      }
+      /* otros fallos se reintentan en el próximo ciclo */
     }
-  }, [base, storageKey, applyOrders]);
+  }, [base, storageKey, applyOrders, checkSession]);
 
   // Mantiene la sesión y el seguimiento al día mientras la mesa está abierta.
   // Los pedidos y solicitudes se refrescan cada 4 s, sin recargar la página.
   useEffect(() => {
     if (!data?.me) return;
-    const refreshSession = () => {
-      load(true).catch((reason) => {
-        // Solo una respuesta 401 significa caducidad. Un fallo de red se reintenta.
-        if (!(reason instanceof ApiError) || reason.status !== 401) return;
-        writeToken(storageKey, "");
-        setData((current) => (current ? { ...current, me: null } : current));
-        setNotice(
-          tr(langRef.current, "Tu participación caducó por inactividad. Entra otra vez."),
-        );
-      });
-    };
     const liveTimer = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
       void loadLive();
     }, 4000);
     const sessionTimer = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
-      refreshSession();
+      void checkSession();
     }, 20000);
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         void loadLive();
-        refreshSession();
+        void checkSession();
       }
     };
     document.addEventListener("visibilitychange", onVisible);
@@ -534,7 +580,7 @@ export default function TableMenu({
       window.clearInterval(sessionTimer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [data?.me?.public_id, load, loadLive, storageKey]);
+  }, [data?.me?.public_id, checkSession, loadLive]);
 
   const meId = data?.me?.public_id || "";
 
