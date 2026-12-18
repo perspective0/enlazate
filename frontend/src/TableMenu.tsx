@@ -579,9 +579,13 @@ export default function TableMenu({
       writeToken(storageKey, result.token);
       setRecovery(result.recovery_code);
       setNotice(
-        result.joined
-          ? `Te uniste a la mesa abierta como ${result.participant.display_name}.`
-          : `Abriste la mesa como ${result.participant.display_name}.`,
+        langRef.current === "en"
+          ? result.joined
+            ? `You joined the open table as ${result.participant.display_name}.`
+            : `You opened the table as ${result.participant.display_name}.`
+          : result.joined
+            ? `Te uniste a la mesa abierta como ${result.participant.display_name}.`
+            : `Abriste la mesa como ${result.participant.display_name}.`,
       );
       await load(true);
     } catch (reason) {
@@ -656,9 +660,13 @@ export default function TableMenu({
         current ? { ...current, [cartMode]: result.cart } : current,
       );
       setNotice(
-        cartMode === "shared"
-          ? "Agregado al carrito compartido de la mesa."
-          : "Agregado a tu carrito.",
+        langRef.current === "en"
+          ? cartMode === "shared"
+            ? "Added to the shared table cart."
+            : "Added to your cart."
+          : cartMode === "shared"
+            ? "Agregado al carrito compartido de la mesa."
+            : "Agregado a tu carrito.",
       );
     } catch (reason) {
       setCartError(
@@ -762,9 +770,13 @@ export default function TableMenu({
       setCartOpen(false);
       setCartNote("");
       setNotice(
-        `Pedido #${result.order.order_number} ${
-          result.duplicate ? "ya estaba enviado" : "enviado"
-        }. El personal lo confirmará.`,
+        langRef.current === "en"
+          ? `Order #${result.order.order_number} ${
+              result.duplicate ? "was already sent" : "sent"
+            }. The staff will confirm it.`
+          : `Pedido #${result.order.order_number} ${
+              result.duplicate ? "ya estaba enviado" : "enviado"
+            }. El personal lo confirmará.`,
       );
       await loadCarts();
       await loadOrders();
@@ -819,13 +831,21 @@ export default function TableMenu({
       setRequestOpen(false);
       setRequestNote("");
       setNotice(
-        result.duplicate
-          ? "Ya hay una solicitud abierta para el personal."
-          : type === "close"
-            ? "Cierre solicitado. El personal debe confirmarlo."
-            : type === "bill"
-              ? "Pedido de cuenta enviado. El personal viene a la mesa."
-              : "Aviso enviado. El personal viene a la mesa.",
+        langRef.current === "en"
+          ? result.duplicate
+            ? "There is already an open request for the staff."
+            : type === "close"
+              ? "Close requested. The staff must confirm it."
+              : type === "bill"
+                ? "Bill request sent. The staff is coming to the table."
+                : "Notice sent. The staff is coming to the table."
+          : result.duplicate
+            ? "Ya hay una solicitud abierta para el personal."
+            : type === "close"
+              ? "Cierre solicitado. El personal debe confirmarlo."
+              : type === "bill"
+                ? "Pedido de cuenta enviado. El personal viene a la mesa."
+                : "Aviso enviado. El personal viene a la mesa.",
       );
       await loadRequests();
     } catch (reason) {
@@ -844,10 +864,13 @@ export default function TableMenu({
       <div className="tm-page tm-state">
         <div className="tm-state-card">
           <UtensilsCrossed size={26} />
-          <h1>Mesa no disponible</h1>
-          <p>{tr(lang, error)}</p>
+          <h1>{tr(langState, "Mesa no disponible")}</h1>
+          <p>{tr(langState, error)}</p>
           <p className="tm-hint">
-            Pide ayuda al personal del restaurante para volver a entrar.
+            {tr(
+              langState,
+              "Pide ayuda al personal del restaurante para volver a entrar.",
+            )}
           </p>
         </div>
       </div>
@@ -858,7 +881,7 @@ export default function TableMenu({
       <div className="tm-page tm-state">
         <div className="tm-state-card">
           <p className="tm-eyebrow">ENLÁZATE</p>
-          <p>Cargando el menú…</p>
+          <p>{tr(langState, "Cargando el menú…")}</p>
         </div>
       </div>
     );
@@ -1019,7 +1042,7 @@ export default function TableMenu({
 
       {!me && (
         <section className="tm-gate">
-          {notice && <p className="tm-gate-notice">{notice}</p>}
+          {notice && <p className="tm-gate-notice">{tr(lang, notice)}</p>}
           {error && <p className="tm-gate-error">{tr(lang, error)}</p>}
           {!showRecoveryForm ? (
             <form className="tm-gate-card" onSubmit={enter}>
@@ -1113,19 +1136,23 @@ export default function TableMenu({
 
       {me && (
         <main className="tm-main">
-          {notice && <p className="tm-gate-notice">{notice}</p>}
+          {notice && <p className="tm-gate-notice">{tr(lang, notice)}</p>}
           {recovery && (
             <div className="tm-recovery" role="status">
               <ClipboardCheck size={18} />
               <div>
-                <strong>Guarda tu código: {recovery}</strong>
+                <strong>
+                  {tr(lang, "Guarda tu código:")} {recovery}
+                </strong>
                 <p>
-                  Te sirve para volver a tu participación desde otro teléfono.
-                  No lo compartas.
+                  {tr(
+                    lang,
+                    "Te sirve para volver a tu participación desde otro teléfono. No lo compartas.",
+                  )}
                 </p>
               </div>
               <button type="button" onClick={() => setRecovery("")}>
-                Entendido
+                {tr(lang, "Entendido")}
               </button>
             </div>
           )}

@@ -227,6 +227,23 @@ const EN: Record<string, string> = {
   "No se pudo calcular el consumo": "Could not calculate the bill",
   "No se pudo enviar la solicitud": "Could not send the request",
   "Resumen informativo. El pago se realiza con el personal.": "Informational summary. Payment is made with the staff.",
+  "Mesa no disponible": "Table not available",
+  "Pide ayuda al personal del restaurante para volver a entrar.": "Ask the restaurant staff for help to join again.",
+  "Cargando el menú…": "Loading the menu…",
+  "Te uniste a la mesa abierta como": "You joined the open table as",
+  "Abriste la mesa como": "You opened the table as",
+  "Agregado al carrito compartido de la mesa.": "Added to the shared table cart.",
+  "Agregado a tu carrito.": "Added to your cart.",
+  "Guarda tu código:": "Save your code:",
+  "Te sirve para volver a tu participación desde otro teléfono. No lo compartas.": "Use it to return to your session from another phone. Do not share it.",
+  "Entendido": "Got it",
+  "ya estaba enviado": "was already sent",
+  "enviado": "sent",
+  ". El personal lo confirmará.": ". The staff will confirm it.",
+  "Ya hay una solicitud abierta para el personal.": "There is already an open request for the staff.",
+  "Cierre solicitado. El personal debe confirmarlo.": "Close requested. The staff must confirm it.",
+  "Pedido de cuenta enviado. El personal viene a la mesa.": "Bill request sent. The staff is coming to the table.",
+  "Aviso enviado. El personal viene a la mesa.": "Notice sent. The staff is coming to the table.",
 };
 
 export function tr(lang: MenuLang, text: string): string {
