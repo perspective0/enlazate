@@ -845,7 +845,7 @@ export default function TableMenu({
         <div className="tm-state-card">
           <UtensilsCrossed size={26} />
           <h1>Mesa no disponible</h1>
-          <p>{error}</p>
+          <p>{tr(lang, error)}</p>
           <p className="tm-hint">
             Pide ayuda al personal del restaurante para volver a entrar.
           </p>
@@ -1020,7 +1020,7 @@ export default function TableMenu({
       {!me && (
         <section className="tm-gate">
           {notice && <p className="tm-gate-notice">{notice}</p>}
-          {error && <p className="tm-gate-error">{error}</p>}
+          {error && <p className="tm-gate-error">{tr(lang, error)}</p>}
           {!showRecoveryForm ? (
             <form className="tm-gate-card" onSubmit={enter}>
               <p className="tm-eyebrow">{tr(lang, "SERVICIO EN MESA")}</p>
@@ -1329,7 +1329,7 @@ export default function TableMenu({
                       {tr(lang, "Calculando el consumo…")}
                     </p>
                   ) : billError ? (
-                    <p className="tm-bill-state">{billError}</p>
+                    <p className="tm-bill-state">{tr(lang, billError)}</p>
                   ) : bill ? (
                     <>
                       <div className="tm-bill-row">
@@ -1376,7 +1376,7 @@ export default function TableMenu({
                         </ul>
                       )}
                       <p className="tm-bill-note">
-                        <ShieldCheck size={12} /> {bill.note}
+                        <ShieldCheck size={12} /> {tr(lang, bill.note)}
                       </p>
                       {requests.some(
                         (request) =>
@@ -1403,7 +1403,9 @@ export default function TableMenu({
                         </button>
                       )}
                       {requestError && (
-                        <p className="tm-gate-error">{requestError}</p>
+                        <p className="tm-gate-error">
+                          {tr(lang, requestError)}
+                        </p>
                       )}
                     </>
                   ) : null}
@@ -1437,7 +1439,7 @@ export default function TableMenu({
                 />
               </label>
               {requestError && (
-                <p className="tm-gate-error">{requestError}</p>
+                <p className="tm-gate-error">{tr(lang, requestError)}</p>
               )}
               <button
                 type="button"
@@ -1450,7 +1452,7 @@ export default function TableMenu({
             </div>
           )}
           {cartError && !cartOpen && (
-            <p className="tm-gate-error">{cartError}</p>
+            <p className="tm-gate-error">{tr(lang, cartError)}</p>
           )}
           {page.categories.length === 0 && (
             <p className="tm-empty">
@@ -1829,7 +1831,9 @@ export default function TableMenu({
               </label>
             )}
 
-            {cartError && <p className="tm-gate-error">{cartError}</p>}
+            {cartError && (
+              <p className="tm-gate-error">{tr(lang, cartError)}</p>
+            )}
 
             <div className="tm-cart-total">
               <span>{tr(lang, "Total")}</span>
