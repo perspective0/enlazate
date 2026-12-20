@@ -934,7 +934,8 @@ export default function DigitalPage({
               <p className="dp-note">El enlace de reseñas estará disponible pronto.</p>
             )}
             <p className="dp-note">
-              Solo te toma un minuto y significa mucho para {brandName}.
+              Solo te toma un minuto y significa mucho para{" "}
+              {page.business_name?.trim() || "nosotros"}.
             </p>
           </main>
         )}
