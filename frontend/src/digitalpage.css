@@ -1470,6 +1470,15 @@
   background: linear-gradient(120deg, var(--dp-accent-soft), #f9fdfb);
 }
 
+.digital-page.dp .dp-chat-avatar.dp-chat-logo {
+  display: block;
+  padding: 3px;
+  border: 1px solid var(--dp-line);
+  background: #fff;
+  object-fit: contain;
+  box-shadow: 0 4px 10px rgba(12, 35, 63, 0.1);
+}
+
 .digital-page.dp .dp-share {
   padding: 14px 18px;
   border-radius: 20px;

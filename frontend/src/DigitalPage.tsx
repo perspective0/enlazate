@@ -983,9 +983,17 @@ export default function DigitalPage({
         {page.page_type === "whatsapp" && (
           <main className="dp-whatsapp">
             <div className="dp-chat" aria-hidden="true">
-              <span className="dp-chat-avatar">
-                {initials(brandName) || <MessageCircle size={18} />}
-              </span>
+              {page.logo_url ? (
+                <img
+                  className="dp-chat-avatar dp-chat-logo"
+                  src={page.logo_url}
+                  alt={`Logo de ${brandName}`}
+                />
+              ) : (
+                <span className="dp-chat-avatar">
+                  {initials(brandName) || <MessageCircle size={18} />}
+                </span>
+              )}
               <div className="dp-bubble">
                 <strong>{brandName}</strong>
                 <p>¡Hola! 👋 ¿En qué te podemos ayudar hoy?</p>
