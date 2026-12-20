@@ -271,6 +271,7 @@ export default function DigitalPage({
   const [categoryPages, setCategoryPages] = useState<Record<number, number>>(
     {},
   );
+  const [activeSection, setActiveSection] = useState<number | null>(null);
   const [showPass, setShowPass] = useState(false);
   const [copied, setCopied] = useState("");
   const [langState, setLangState] = useState<MenuLang>(() => {
@@ -635,9 +636,16 @@ export default function DigitalPage({
                 <nav className="dp-tabs" aria-label="Secciones del menú">
                   {categories.map((category) => (
                     <a
-                      className="dp-tab"
+                      className={`dp-tab${activeSection === category.id ? " is-active" : ""}`}
                       key={category.id}
                       href={`#seccion-${category.id}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        setActiveSection(category.id);
+                        document
+                          .getElementById(`seccion-${category.id}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
                     >
                       {catName(category)}
                       <span>{category.items?.length || 0}</span>
