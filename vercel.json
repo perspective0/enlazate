@@ -13,6 +13,10 @@
       "destination": "https://enlazate.onrender.com/uploads/:path*"
     },
     {
+      "source": "/share/:path*",
+      "destination": "https://enlazate.onrender.com/share/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

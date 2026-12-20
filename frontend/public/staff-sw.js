@@ -1,5 +1,5 @@
 // Service worker de ENLÁZATE: avisos push del equipo y caché básica PWA.
-const CACHE_NAME = "enlazate-shell-v3";
+const CACHE_NAME = "enlazate-shell-v4";
 const PRECACHE = [
   "/",
   "/brand-symbol.png",
@@ -115,6 +115,7 @@ self.addEventListener("push", (event) => {
     payload = {};
   }
   const title = typeof payload.title === "string" && payload.title ? payload.title : "ENLÁZATE";
+  const lang = payload.lang === "en" ? "en" : "es";
   const options = {
     body: typeof payload.body === "string" ? payload.body : "",
     icon: "/brand-symbol.png",
@@ -122,7 +123,7 @@ self.addEventListener("push", (event) => {
     tag: typeof payload.tag === "string" && payload.tag ? payload.tag : "staff-notify",
     data: {
       url:
-        typeof payload.url === "string" && payload.url.startsWith("/staff")
+        typeof payload.url === "string" && payload.url.startsWith("/")
           ? payload.url
           : "/staff?tab=orders",
     },
@@ -133,7 +134,7 @@ self.addEventListener("push", (event) => {
     vibrate: [300, 100, 300],
     requireInteraction: true,
     renotify: true,
-    lang: "es",
+    lang,
     dir: "auto",
     timestamp: Date.now(),
   };
@@ -143,13 +144,15 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
+  const isStaff =
+    typeof data.url === "string" && data.url.startsWith("/staff");
   const targetPath =
-    typeof data.url === "string" && data.url.startsWith("/staff")
+    typeof data.url === "string" && data.url.startsWith("/")
       ? data.url
       : "/staff?tab=orders";
+  const targetUrl = new URL(targetPath, self.location.origin).href;
   const tab = new URL(targetPath, self.location.origin).searchParams.get("tab");
   const tabName = tab === "requests" || tab === "tables" ? tab : "orders";
-  const targetUrl = new URL(targetPath, self.location.origin).href;
 
   event.waitUntil(
     (async () => {
@@ -157,12 +160,17 @@ self.addEventListener("notificationclick", (event) => {
         type: "window",
         includeUncontrolled: true,
       });
+      const target = new URL(targetUrl);
       for (const client of list) {
         try {
           const url = new URL(client.url);
-          if (url.pathname.startsWith("/staff")) {
+          if (isStaff && url.pathname.startsWith("/staff")) {
             await client.focus();
             client.postMessage({ type: "staff-tab", tab: tabName });
+            return;
+          }
+          if (!isStaff && url.pathname === target.pathname) {
+            await client.focus();
             return;
           }
         } catch {

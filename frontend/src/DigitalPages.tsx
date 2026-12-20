@@ -26,12 +26,13 @@ import {
   BarChart3,
   MousePointerClick,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 import "./digitalpages.css";
 import "./digitalpagesmanagement.css";
 import "./digitalpageform.css";
 import TableManager from "./TableManager";
-import { ALLERGENS, getMenuI18n } from "./menuExtras";
+import { ALLERGENS, ITEM_TAGS, getMenuI18n, itemTagLabel } from "./menuExtras";
 
 type PageType =
   | "menu"
@@ -69,6 +70,8 @@ type MenuItem = {
   name_en?: string;
   description_en?: string;
   allergens?: string[];
+  tags?: string[];
+  featured?: boolean;
 };
 type MenuCategory = {
   id: number;
@@ -641,6 +644,241 @@ export default function DigitalPages({
   );
 }
 
+const ACCENT_PRESETS = [
+  { label: "Turquesa", value: "#19aaa6" },
+  { label: "Azul", value: "#0ea5e9" },
+  { label: "Índigo", value: "#6366f1" },
+  { label: "Ámbar", value: "#d97706" },
+  { label: "Rojo", value: "#e0524d" },
+  { label: "Verde", value: "#16a34a" },
+  { label: "Marino", value: "#0c233f" },
+  { label: "Rosa", value: "#be185d" },
+];
+
+async function uploadCroppedImage(
+  api: string,
+  csrf: string | undefined,
+  file: File,
+  kind: "logo" | "cover",
+): Promise<string> {
+  const targetWidth = kind === "logo" ? 600 : 1200;
+  const targetHeight = kind === "logo" ? 600 : 630;
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("No se pudo leer la imagen"));
+      element.src = bitmapUrl;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No se pudo preparar la imagen");
+    const scale = Math.max(
+      targetWidth / image.naturalWidth,
+      targetHeight / image.naturalHeight,
+    );
+    const drawWidth = image.naturalWidth * scale;
+    const drawHeight = image.naturalHeight * scale;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, targetWidth, targetHeight);
+    context.drawImage(
+      image,
+      (targetWidth - drawWidth) / 2,
+      (targetHeight - drawHeight) / 2,
+      drawWidth,
+      drawHeight,
+    );
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.9),
+    );
+    if (!blob) throw new Error("No se pudo preparar la imagen");
+    const form = new FormData();
+    form.append("image", blob, kind === "logo" ? "logo.jpg" : "portada.jpg");
+    const response = await fetch(`${api}/api/upload-image`, {
+      method: "POST",
+      headers: csrf ? { "X-CSRF-Token": csrf } : {},
+      credentials: "include",
+      body: form,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.url)
+      throw new Error(data.message || "No se pudo subir la imagen");
+    return String(data.url);
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
+}
+
+function ImageUploadField({
+  api,
+  csrf,
+  kind,
+  label,
+  value,
+  onChange,
+}: {
+  api: string;
+  csrf?: string;
+  kind: "logo" | "cover";
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [previewFailed, setPreviewFailed] = useState(false);
+  useEffect(() => setPreviewFailed(false), [value]);
+  const pick = async (file: File | null | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Elige una imagen (JPG, PNG o WebP).");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const url = await uploadCroppedImage(api, csrf, file, kind);
+      onChange(url);
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "No se pudo subir la imagen",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="digital-image-field">
+      <label>
+        {label} <span className="optional">(opcional)</span>
+        <input
+          type="url"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="https://…"
+        />
+      </label>
+      <div className="digital-image-field-row">
+        {value && !previewFailed ? (
+          <img
+            className={`digital-image-preview ${kind}`}
+            src={value}
+            alt="Vista previa"
+            onError={() => setPreviewFailed(true)}
+          />
+        ) : (
+          <span className={`digital-image-preview placeholder ${kind}`}>
+            {kind === "logo" ? "Logo" : "Portada"}
+          </span>
+        )}
+        <label className="button secondary digital-image-upload">
+          <Upload size={14} />
+          {busy ? "Subiendo…" : "Subir y recortar"}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/avif"
+            disabled={busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              void pick(file);
+            }}
+          />
+        </label>
+        {value && (
+          <button
+            type="button"
+            className="digital-image-clear"
+            onClick={() => onChange("")}
+          >
+            Quitar
+          </button>
+        )}
+      </div>
+      <small className="digital-image-hint">
+        {kind === "logo"
+          ? "Se recorta en cuadrado. También puedes pegar una URL."
+          : "Se recorta en horizontal (1200 × 630). También puedes pegar una URL."}
+      </small>
+      {error && <small className="digital-image-error">{error}</small>}
+    </div>
+  );
+}
+
+function BrandStyleEditor({
+  content,
+  onChange,
+}: {
+  content: PageContent;
+  onChange: (key: string, value: string) => void;
+}) {
+  const current = String(content.accent_color || "").toLowerCase();
+  return (
+    <section className="brand-style-editor">
+      <div className="digital-builder-heading">
+        <div>
+          <p className="eyebrow">IDENTIDAD DE MARCA</p>
+          <h3>Color de acento</h3>
+          <p>
+            Cambia el color de botones, precios y tarjetas. Si lo dejas vacío se
+            usa el color del tipo de página.
+          </p>
+        </div>
+      </div>
+      <div className="brand-accent-options">
+        {ACCENT_PRESETS.map((preset) => (
+          <button
+            type="button"
+            key={preset.value}
+            className={current === preset.value ? "selected" : ""}
+            aria-pressed={current === preset.value}
+            onClick={() => onChange("accent_color", preset.value)}
+            title={preset.label}
+          >
+            <span style={{ background: preset.value }} />
+            {preset.label}
+          </button>
+        ))}
+      </div>
+      <div className="brand-accent-custom">
+        <label>
+          Color personalizado
+          <input
+            type="color"
+            value={current || "#19aaa6"}
+            onChange={(event) => onChange("accent_color", event.target.value)}
+          />
+        </label>
+        <label>
+          Código hexadecimal
+          <input
+            value={current}
+            maxLength={7}
+            placeholder="#19aaa6"
+            onChange={(event) => {
+              const value = event.target.value.trim();
+              if (value === "" || /^#[0-9a-fA-F]{0,6}$/.test(value))
+                onChange("accent_color", value);
+            }}
+          />
+        </label>
+        {current && (
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => onChange("accent_color", "")}
+          >
+            Usar color del tipo
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function CreateDigitalPage({
   api,
   csrf,
@@ -665,6 +903,7 @@ function CreateDigitalPage({
   });
   const [logoUrl, setLogoUrl] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
+  const [content, setContent] = useState<PageContent>({});
   const [published, setPublished] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -674,19 +913,20 @@ function CreateDigitalPage({
     event.preventDefault();
     setSaving(true);
     setError("");
-    const content: PageContent = {};
+    const nextContent: PageContent = {};
     if (type === "wifi") {
-      content.network = fields.network.trim();
-      content.password = fields.password;
+      nextContent.network = fields.network.trim();
+      nextContent.password = fields.password;
     }
     if (type === "contact") {
-      content.phone = fields.phone.trim();
-      content.email = fields.email.trim();
+      nextContent.phone = fields.phone.trim();
+      nextContent.email = fields.email.trim();
     }
     if (["reviews", "maps", "whatsapp"].includes(type))
-      content.url = fields.url.trim();
+      nextContent.url = fields.url.trim();
     if (type === "maps" && fields.address.trim())
-      content.address = fields.address.trim();
+      nextContent.address = fields.address.trim();
+    if (content.accent_color) nextContent.accent_color = content.accent_color;
     try {
       const result = await request<{ id: number; slug: string }>(
         api,
@@ -697,7 +937,7 @@ function CreateDigitalPage({
             title: title.trim(),
             subtitle: subtitle.trim(),
             page_type: type,
-            content,
+            content: nextContent,
             logo_url: logoUrl.trim(),
             cover_url: coverUrl.trim(),
             is_public: published ? 1 : 0,
@@ -713,7 +953,7 @@ function CreateDigitalPage({
         subtitle: subtitle.trim() || null,
         logo_url: logoUrl.trim() || null,
         cover_url: coverUrl.trim() || null,
-        content,
+        content: nextContent,
         is_public: published ? 1 : 0,
         created_at: new Date().toISOString(),
       });
@@ -802,25 +1042,29 @@ function CreateDigitalPage({
           />
         </label>
         <div className="digital-page-form-grid">
-          <label>
-            URL del logo <span className="optional">(opcional)</span>
-            <input
-              type="url"
-              value={logoUrl}
-              onChange={(event) => setLogoUrl(event.target.value)}
-              placeholder="https://…"
-            />
-          </label>
-          <label>
-            URL de portada <span className="optional">(opcional)</span>
-            <input
-              type="url"
-              value={coverUrl}
-              onChange={(event) => setCoverUrl(event.target.value)}
-              placeholder="https://…"
-            />
-          </label>
+          <ImageUploadField
+            api={api}
+            csrf={csrf}
+            kind="logo"
+            label="Logo del negocio"
+            value={logoUrl}
+            onChange={setLogoUrl}
+          />
+          <ImageUploadField
+            api={api}
+            csrf={csrf}
+            kind="cover"
+            label="Imagen de portada"
+            value={coverUrl}
+            onChange={setCoverUrl}
+          />
         </div>
+        <BrandStyleEditor
+          content={content}
+          onChange={(key, value) =>
+            setContent((current) => ({ ...current, [key]: value }))
+          }
+        />
         <label className="digital-page-publish-option">
           <input
             type="checkbox"
@@ -1342,25 +1586,29 @@ function ManagePage({
                     placeholder="Opcional"
                   />
                 </label>
-                <label>
-                  URL del logo
-                  <input
-                    type="url"
-                    value={logoUrl}
-                    onChange={(event) => setLogoUrl(event.target.value)}
-                    placeholder="https://…"
-                  />
-                </label>
-                <label>
-                  URL de portada
-                  <input
-                    type="url"
-                    value={coverUrl}
-                    onChange={(event) => setCoverUrl(event.target.value)}
-                    placeholder="https://…"
-                  />
-                </label>
+                <ImageUploadField
+                  api={api}
+                  csrf={csrf}
+                  kind="logo"
+                  label="Logo del negocio"
+                  value={logoUrl}
+                  onChange={setLogoUrl}
+                />
+                <ImageUploadField
+                  api={api}
+                  csrf={csrf}
+                  kind="cover"
+                  label="Imagen de portada"
+                  value={coverUrl}
+                  onChange={setCoverUrl}
+                />
               </div>
+              <BrandStyleEditor
+                content={content}
+                onChange={(key, value) =>
+                  setContent((current) => ({ ...current, [key]: value }))
+                }
+              />
               <ContentFields
                 type={page.page_type}
                 content={content}
@@ -1598,6 +1846,19 @@ function ManagePage({
                                   )}
                                   <div className="digital-menu-item-info">
                                     <strong>{item.name}</strong>
+                                    {(item.featured ||
+                                      (item.tags || []).length > 0) && (
+                                      <span className="digital-item-tags">
+                                        {item.featured && (
+                                          <em className="featured">Destacado</em>
+                                        )}
+                                        {(item.tags || []).map((code) => (
+                                          <em key={code}>
+                                            {itemTagLabel(code, "es")}
+                                          </em>
+                                        ))}
+                                      </span>
+                                    )}
                                     <small>
                                       {item.description || "Sin descripción"}
                                       {item.price_dop !== null &&
@@ -1663,13 +1924,13 @@ function ManagePage({
                                       }
                                       aria-label={
                                         isEnabled(item.is_available)
-                                          ? `Ocultar ${item.name}`
-                                          : `Mostrar ${item.name}`
+                                          ? `Marcar ${item.name} como agotado`
+                                          : `Marcar ${item.name} como disponible`
                                       }
                                       title={
                                         isEnabled(item.is_available)
-                                          ? "Visible en el menú"
-                                          : "Oculto del menú"
+                                          ? "Disponible · pulsa para marcar agotado"
+                                          : "Agotado · pulsa para marcar disponible"
                                       }
                                     >
                                       {isEnabled(item.is_available) ? (
@@ -2413,10 +2674,11 @@ function MenuTranslationsEditor({
           <p className="eyebrow">IDIOMA Y ALÉRGENOS</p>
           <h3>Opciones del menú</h3>
           <p className="muted">
-            El selector de idioma (Español / English) aparece siempre en el menú.
-            Los nombres y enlaces escritos en español se traducen automáticamente;
-            si escribes el texto en inglés de una sección o producto, se usa ese
-            texto. Los alérgenos se activan solo en esta página.
+            El selector de idioma (Español / English) aparece siempre en todas
+            las páginas digitales. Los textos escritos en español se traducen
+            automáticamente; si escribes el texto en inglés de una sección o
+            producto, se usa ese texto. Los alérgenos se activan solo en esta
+            página.
           </p>
         </div>
       </div>
@@ -2468,6 +2730,16 @@ function MenuItemForm({
   const [allergens, setAllergens] = useState<string[]>(
     Array.isArray(item?.allergens) ? item.allergens : [],
   );
+  const [tags, setTags] = useState<string[]>(
+    Array.isArray(item?.tags) ? item.tags : [],
+  );
+  const [featured, setFeatured] = useState(Boolean(item?.featured));
+  const toggleTag = (code: string) =>
+    setTags((current) =>
+      current.includes(code)
+        ? current.filter((value) => value !== code)
+        : [...current, code],
+    );
   const toggleAllergen = (code: string) =>
     setAllergens((current) =>
       current.includes(code)
@@ -2489,6 +2761,8 @@ function MenuItemForm({
         name_en: nameEn.trim(),
         description_en: descriptionEn.trim(),
         allergens,
+        tags,
+        featured,
       });
     } catch (reason) {
       setError(
@@ -2589,6 +2863,33 @@ function MenuItemForm({
             />
           </label>
         </div>
+        <fieldset className="digital-allergens-field digital-tags-field">
+          <legend>Etiquetas y destacado</legend>
+          <p>
+            Las etiquetas se muestran como distintivos en la carta. Los platos
+            destacados aparecen primero en su sección.
+          </p>
+          <div className="digital-allergens-grid">
+            {ITEM_TAGS.map((tag) => (
+              <label key={tag.code}>
+                <input
+                  type="checkbox"
+                  checked={tags.includes(tag.code)}
+                  onChange={() => toggleTag(tag.code)}
+                />
+                <span>{tag.es}</span>
+              </label>
+            ))}
+          </div>
+          <label className="digital-featured-check">
+            <input
+              type="checkbox"
+              checked={featured}
+              onChange={(event) => setFeatured(event.target.checked)}
+            />
+            <span>Destacado (aparece primero en su sección)</span>
+          </label>
+        </fieldset>
         <fieldset className="digital-allergens-field">
           <legend>Alérgenos</legend>
           <p>Marca los que contiene este producto. Se muestran si la página los activa.</p>

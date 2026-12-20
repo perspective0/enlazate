@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   ArrowUpRight,
   AtSign,
@@ -28,6 +28,7 @@ import {
   allergenLabel,
   autoText,
   getMenuI18n,
+  itemTagLabel,
   tr,
   useAutoTranslations,
   type MenuLang,
@@ -41,7 +42,41 @@ type MenuItem = {
   description: string | null;
   price_dop: number | string | null;
   image_url: string | null;
+  is_available?: number | string;
+  tags?: string[];
+  featured?: boolean;
 };
+
+function accentStyle(value: unknown): CSSProperties | undefined {
+  const raw = String(value || "").trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(raw)) return undefined;
+  const r = parseInt(raw.slice(1, 3), 16);
+  const g = parseInt(raw.slice(3, 5), 16);
+  const b = parseInt(raw.slice(5, 7), 16);
+  const mix = (amount: number, target: number[]) =>
+    "#" +
+    [r, g, b]
+      .map((channel, index) =>
+        Math.round(channel + (target[index] - channel) * amount)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("");
+  const vars = {
+    "--dp-accent": raw,
+    "--dp-accent-dark": mix(0.45, [10, 26, 44]),
+    "--dp-accent-light": mix(0.55, [255, 255, 255]),
+    "--dp-accent-soft": mix(0.9, [255, 255, 255]),
+    "--dp-accent-line": mix(0.72, [255, 255, 255]),
+    "--dp-glow-1": `rgba(${r}, ${g}, ${b}, 0.42)`,
+    "--dp-glow-2": `rgba(${r}, ${g}, ${b}, 0.28)`,
+  };
+  return vars as CSSProperties;
+}
+
+function isSoldOut(item: MenuItem) {
+  return item.is_available === 0 || item.is_available === "0";
+}
 type MenuCategory = { id: number; name: string; items: MenuItem[] };
 type Page = {
   page_type: string;
@@ -293,6 +328,7 @@ export default function DigitalPage({
       // Sin almacenamiento local disponible.
     }
   };
+  const lang: MenuLang = langState;
 
   useEffect(() => {
     let cancelled = false;
@@ -322,6 +358,36 @@ export default function DigitalPage({
       cancelled = true;
     };
   }, [api, slug]);
+
+  useEffect(() => {
+    if (!page) return;
+    const brand = page.business_name || "ENLÁZATE";
+    const shareUrl = `${window.location.origin}/share/${encodeURIComponent(slug)}`;
+    const image = `${api}/api/digital-pages/${encodeURIComponent(slug)}/card.png`;
+    document.title = `${page.title} · ${brand}`;
+    const setMeta = (property: string, content: string, useName = false) => {
+      const attr = useName ? "name" : "property";
+      let tag = document.head.querySelector<HTMLMetaElement>(
+        `meta[${attr}="${property}"]`,
+      );
+      if (!tag) {
+        tag = document.createElement("meta");
+        tag.setAttribute(attr, property);
+        document.head.appendChild(tag);
+      }
+      tag.setAttribute("content", content);
+    };
+    setMeta("og:title", `${page.title} · ${brand}`);
+    setMeta("description", page.subtitle || brand, true);
+    setMeta("og:description", page.subtitle || brand);
+    setMeta("og:url", shareUrl);
+    setMeta("og:image", image);
+    setMeta("twitter:card", "summary_large_image", true);
+    setMeta("twitter:image", image, true);
+    return () => {
+      document.title = "ENLÁZATE — Tu negocio, más conectado.";
+    };
+  }, [api, page, slug]);
 
   useEffect(() => {
     if (!page) return;
@@ -375,41 +441,75 @@ export default function DigitalPage({
   };
 
   const autoTexts: string[] = [];
-  if (page && page.page_type === "menu" && langState === "en") {
-    const menuI18n = getMenuI18n(page.content);
-    for (const category of page.categories || []) {
-      if (!menuI18n.categories?.[String(category.id)]?.name_en?.trim())
-        autoTexts.push(category.name);
-      for (const item of category.items || []) {
-        const meta = menuI18n.items?.[String(item.id)];
-        if (!meta?.name_en?.trim()) autoTexts.push(item.name);
-        if (item.description && !meta?.description_en?.trim())
-          autoTexts.push(item.description);
+  if (page && langState === "en") {
+    if (page.title) autoTexts.push(page.title);
+    if (page.subtitle) autoTexts.push(page.subtitle);
+    if (page.business_name) autoTexts.push(page.business_name);
+    const pageContent = page.content || {};
+    if (pageContent.address) autoTexts.push(String(pageContent.address));
+    if (page.page_type === "linktree") {
+      for (const link of parseLinks(pageContent)) {
+        if (link.label) autoTexts.push(link.label);
+      }
+    }
+    if (page.page_type === "menu") {
+      const menuI18n = getMenuI18n(page.content);
+      for (const category of page.categories || []) {
+        if (!menuI18n.categories?.[String(category.id)]?.name_en?.trim())
+          autoTexts.push(category.name);
+        for (const item of category.items || []) {
+          const meta = menuI18n.items?.[String(item.id)];
+          if (!meta?.name_en?.trim()) autoTexts.push(item.name);
+          if (item.description && !meta?.description_en?.trim())
+            autoTexts.push(item.description);
+        }
       }
     }
   }
   const autoTranslations = useAutoTranslations(
     api,
     autoTexts,
-    Boolean(page) && page.page_type === "menu" && langState === "en",
+    Boolean(page) && langState === "en",
   );
 
   if (error)
     return (
       <div className="dp-state">
         <MapPin size={26} />
-        <strong>No encontramos esta página</strong>
+        <strong>{tr(langState, "No encontramos esta página")}</strong>
         <p>{error}</p>
       </div>
     );
-  if (!page) return <div className="dp-state">Cargando…</div>;
+  if (!page) return <div className="dp-state">{tr(langState, "Cargando…")}</div>;
 
   const meta = typeMeta[page.page_type] ?? typeMeta.contact;
   const content = page.content || {};
   const categories = page.categories || [];
   const i18n = getMenuI18n(content);
   const allergensEnabled = i18n.allergens_enabled === true;
-  const lang: MenuLang = langState;
+  const t = (text: string | null | undefined) =>
+    lang === "en" ? autoText(autoTranslations, text) : text || "";
+  const shareUrl = `${window.location.origin}/share/${encodeURIComponent(slug)}`;
+  const langSwitch = (
+    <div className="dp-lang-switch" role="group" aria-label="Idioma / Language">
+      <button
+        type="button"
+        className={lang === "es" ? "is-active" : ""}
+        aria-pressed={lang === "es"}
+        onClick={() => setLang("es")}
+      >
+        ES
+      </button>
+      <button
+        type="button"
+        className={lang === "en" ? "is-active" : ""}
+        aria-pressed={lang === "en"}
+        onClick={() => setLang("en")}
+      >
+        EN
+      </button>
+    </div>
+  );
   const catName = (category: MenuCategory) =>
     lang === "en" && i18n.categories?.[String(category.id)]?.name_en?.trim()
       ? String(i18n.categories[String(category.id)].name_en)
@@ -434,6 +534,13 @@ export default function DigitalPage({
     const meta = i18n.items?.[String(item.id)];
     return Array.isArray(meta?.allergens) ? meta.allergens : [];
   };
+  const itemTags = (item: MenuItem) => {
+    const meta = i18n.items?.[String(item.id)];
+    if (Array.isArray(meta?.tags)) return meta.tags;
+    return Array.isArray(item.tags) ? item.tags : [];
+  };
+  const itemFeatured = (item: MenuItem) =>
+    Boolean(item.featured || i18n.items?.[String(item.id)]?.featured);
   const externalUrl =
     content.url && /^https?:\/\//i.test(content.url) ? content.url : "";
   const brandName = page.business_name || page.title;
@@ -449,7 +556,10 @@ export default function DigitalPage({
     const links = parseLinks(content);
     const socials = links.filter((link) => linkBrand(link.url || "").key !== "web");
     return (
-      <div className="digital-page dp linktree">
+      <div
+        className="digital-page dp linktree"
+        style={accentStyle(content.accent_color)}
+      >
         <div className="lt-hero">
           {page.cover_url && (
             <img className="lt-cover" src={page.cover_url} alt="" />
@@ -457,10 +567,11 @@ export default function DigitalPage({
           <span className="lt-veil" aria-hidden="true" />
           <span className="lt-badge">
             <Link2 size={12} />
-            Enlaces
+            {tr(lang, "Enlaces")}
           </span>
         </div>
         <div className="lt-body">
+          <div className="lt-lang">{langSwitch}</div>
           {page.logo_url ? (
             <img className="lt-avatar" src={page.logo_url} alt="" />
           ) : (
@@ -469,18 +580,18 @@ export default function DigitalPage({
             </span>
           )}
           {page.business_name && (
-            <p className="lt-eyebrow">{page.business_name}</p>
+            <p className="lt-eyebrow">{t(page.business_name)}</p>
           )}
-          <h1 className="lt-name">{page.title}</h1>
-          {page.subtitle && <p className="lt-bio">{page.subtitle}</p>}
+          <h1 className="lt-name">{t(page.title)}</h1>
+          {page.subtitle && <p className="lt-bio">{t(page.subtitle)}</p>}
           {links.length === 0 ? (
             <div className="dp-empty">
               <Link2 size={24} />
-              <strong>Pronto tendremos enlaces aquí</strong>
-              <p>Estamos preparando todos nuestros accesos directos.</p>
+              <strong>{tr(lang, "Pronto tendremos enlaces aquí")}</strong>
+              <p>{tr(lang, "Estamos preparando todos nuestros accesos directos.")}</p>
             </div>
           ) : (
-            <nav className="lt-links" aria-label={`Enlaces de ${brandName}`}>
+            <nav className="lt-links" aria-label={`${tr(lang, "Enlaces")} · ${brandName}`}>
               {links.map((link, index) => {
                 const brand = linkBrand(link.url || "");
                 return (
@@ -496,7 +607,9 @@ export default function DigitalPage({
                       <BrandMark name={brand.key} />
                     </span>
                     <span className="lt-link-copy">
-                      <strong>{link.label || linkHost(link.url || "")}</strong>
+                      <strong>
+                        {link.label ? t(link.label) : linkHost(link.url || "")}
+                      </strong>
                       <small>{linkHost(link.url || "")}</small>
                     </span>
                     <ArrowUpRight size={16} className="lt-link-arrow" />
@@ -506,7 +619,7 @@ export default function DigitalPage({
             </nav>
           )}
           {socials.length > 0 && (
-            <div className="lt-socials" aria-label="Redes sociales">
+            <div className="lt-socials" aria-label={tr(lang, "Redes sociales")}>
               {socials.map((link, index) => {
                 const brand = linkBrand(link.url || "");
                 return (
@@ -537,26 +650,33 @@ export default function DigitalPage({
   const chips: string[] = [];
   if (page.page_type === "menu") {
     chips.push(
-      `${categories.length} ${categories.length === 1 ? "sección" : "secciones"}`,
-      `${itemsCount} ${itemsCount === 1 ? "producto" : "productos"}`,
+      `${categories.length} ${tr(lang, categories.length === 1 ? "sección" : "secciones")}`,
+      `${itemsCount} ${tr(lang, itemsCount === 1 ? "producto" : "productos")}`,
     );
   }
   if (page.page_type === "wifi" && content.network)
-    chips.push(`Red: ${content.network}`, content.password ? "Con contraseña" : "Red abierta");
+    chips.push(
+      `${tr(lang, "Red:")} ${content.network}`,
+      content.password ? tr(lang, "Con contraseña") : tr(lang, "Red abierta"),
+    );
   if (page.page_type === "contact") {
     if (content.phone) chips.push(content.phone);
     if (content.email) chips.push(content.email);
   }
-  if (page.page_type === "maps") chips.push("Cómo llegar", "Google Maps");
-  if (page.page_type === "reviews") chips.push("Reseñas verificadas", "Google");
+  if (page.page_type === "maps") chips.push(tr(lang, "Cómo llegar"), "Google Maps");
+  if (page.page_type === "reviews")
+    chips.push(tr(lang, "Reseñas verificadas"), "Google");
   if (page.page_type === "whatsapp")
     chips.push(
-      waNumber ? prettyPhone(waNumber) : "Chat directo",
-      "Respuesta rápida",
+      waNumber ? prettyPhone(waNumber) : tr(lang, "Chat directo"),
+      tr(lang, "Respuesta rápida"),
     );
 
   return (
-    <div className={`digital-page dp ${page.page_type}`}>
+    <div
+      className={`digital-page dp ${page.page_type}`}
+      style={accentStyle(content.accent_color)}
+    >
       <div className="dp-hero">
         {page.cover_url && (
           <img className="dp-hero-media" src={page.cover_url} alt="" />
@@ -566,10 +686,11 @@ export default function DigitalPage({
           <div className="dp-topline">
             <span className="dp-badge">
               <TypeIcon size={13} />
-              {meta.label}
+              {tr(lang, meta.label)}
             </span>
-            <span className="dp-tagline">{meta.tagline}</span>
+            <span className="dp-tagline">{tr(lang, meta.tagline)}</span>
           </div>
+          <div className="dp-hero-lang">{langSwitch}</div>
           <div className="dp-identity">
             {page.logo_url ? (
               <img className="dp-logo" src={page.logo_url} alt="" />
@@ -580,10 +701,10 @@ export default function DigitalPage({
             )}
             <div className="dp-heading">
               {page.business_name && (
-                <p className="dp-eyebrow">{page.business_name}</p>
+                <p className="dp-eyebrow">{t(page.business_name)}</p>
               )}
-              <h1 className="dp-title">{page.title}</h1>
-              {page.subtitle && <p className="dp-sub">{page.subtitle}</p>}
+              <h1 className="dp-title">{t(page.title)}</h1>
+              {page.subtitle && <p className="dp-sub">{t(page.subtitle)}</p>}
             </div>
           </div>
           {chips.length > 0 && (
@@ -610,30 +731,12 @@ export default function DigitalPage({
               </div>
             ) : (
               <>
-                <div className="dp-lang-switch" role="group" aria-label="Idioma / Language">
-                  <button
-                    type="button"
-                    className={lang === "es" ? "is-active" : ""}
-                    aria-pressed={lang === "es"}
-                    onClick={() => setLang("es")}
-                  >
-                    ES
-                  </button>
-                  <button
-                    type="button"
-                    className={lang === "en" ? "is-active" : ""}
-                    aria-pressed={lang === "en"}
-                    onClick={() => setLang("en")}
-                  >
-                    EN
-                  </button>
-                </div>
                 {allergensEnabled && (
                   <p className="dp-allergen-note">
                     {tr(lang, "Si tienes alguna alergia, avisa al personal.")}
                   </p>
                 )}
-                <nav className="dp-tabs" aria-label="Secciones del menú">
+                <nav className="dp-tabs" aria-label={tr(lang, "Categorías")}>
                   {categories.map((category) => (
                     <a
                       className={`dp-tab${activeSection === category.id ? " is-active" : ""}`}
@@ -687,14 +790,23 @@ export default function DigitalPage({
                         </span>
                       </header>
                       {items.length === 0 ? (
-                        <p className="dp-menu-empty">Próximamente</p>
+                        <p className="dp-menu-empty">{tr(lang, "Próximamente")}</p>
                       ) : (
                         <div className="dp-items">
-                          {items
+                          {[...items]
+                            .sort(
+                              (a, b) =>
+                                Number(itemFeatured(b)) -
+                                Number(itemFeatured(a)),
+                            )
                             .slice(startIndex, startIndex + MENU_ITEMS_PER_PAGE)
-                            .map((item) => (
+                            .map((item) => {
+                              const soldOut = isSoldOut(item);
+                              const tags = itemTags(item);
+                              const featured = itemFeatured(item);
+                              return (
                               <article
-                                className={`dp-item${item.image_url ? " with-image" : ""}`}
+                                className={`dp-item${item.image_url ? " with-image" : ""}${soldOut ? " is-sold-out" : ""}`}
                                 key={item.id}
                               >
                                 {item.image_url && (
@@ -707,6 +819,28 @@ export default function DigitalPage({
                                 )}
                                 <div className="dp-item-copy">
                                   <h3 className="dp-item-name">{itemName(item)}</h3>
+                                  {(featured || tags.length > 0 || soldOut) && (
+                                    <div className="dp-item-badges">
+                                      {featured && (
+                                        <span className="dp-item-badge featured">
+                                          {tr(lang, "Destacado")}
+                                        </span>
+                                      )}
+                                      {tags.map((code) => (
+                                        <span
+                                          className={`dp-item-badge tag-${code}`}
+                                          key={code}
+                                        >
+                                          {itemTagLabel(code, lang)}
+                                        </span>
+                                      ))}
+                                      {soldOut && (
+                                        <span className="dp-item-badge soldout">
+                                          {tr(lang, "Agotado")}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
                                   {itemDescription(item) && (
                                     <p className="dp-item-desc">
                                       {itemDescription(item)}
@@ -727,7 +861,8 @@ export default function DigitalPage({
                                   </strong>
                                 )}
                               </article>
-                            ))}
+                              );
+                            })}
                         </div>
                       )}
                       {totalPages > 1 && (
@@ -781,17 +916,17 @@ export default function DigitalPage({
               <span className="dp-wifi-glyph">
                 <Wifi size={26} />
               </span>
-              <p className="dp-label">Red disponible</p>
+              <p className="dp-label">{tr(lang, "Red disponible")}</p>
               <h2 className="dp-wifi-ssid">{content.network || "Wi‑Fi"}</h2>
               <p className="dp-hint">
                 {content.password
-                  ? "Escanea el código o copia la contraseña para entrar."
-                  : "Esta red no requiere contraseña."}
+                  ? tr(lang, "Escanea el código o copia la contraseña para entrar.")
+                  : tr(lang, "Esta red no requiere contraseña.")}
               </p>
             </div>
             {content.password && (
               <div className="dp-pass-block">
-                <span className="dp-label">Contraseña</span>
+                <span className="dp-label">{tr(lang, "Contraseña")}</span>
                 <div className="dp-pass-row">
                   <code className="dp-pass-value">
                     {showPass ? content.password : "•".repeat(Math.max(content.password.length, 8))}
@@ -800,7 +935,7 @@ export default function DigitalPage({
                     type="button"
                     className="dp-icon-btn"
                     onClick={() => setShowPass((value) => !value)}
-                    aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    aria-label={tr(lang, showPass ? "Ocultar contraseña" : "Mostrar contraseña")}
                   >
                     {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -808,19 +943,19 @@ export default function DigitalPage({
                     type="button"
                     className="dp-icon-btn"
                     onClick={() => flashCopy(content.password, "pass")}
-                    aria-label="Copiar contraseña"
+                    aria-label={tr(lang, "Copiar contraseña")}
                   >
                     {copied === "pass" ? <Check size={16} /> : <Copy size={16} />}
                   </button>
                 </div>
                 <span className={`dp-copied${copied === "pass" ? " show" : ""}`}>
-                  Contraseña copiada
+                  {tr(lang, "Contraseña copiada")}
                 </span>
               </div>
             )}
             <div className="dp-qr-block">
               <QrCode size={15} />
-              <p className="dp-label">Escanea para conectar</p>
+              <p className="dp-label">{tr(lang, "Escanea para conectar")}</p>
               <img
                 className="dp-qr"
                 alt={`Código QR para conectarse a ${content.network || "la red Wi-Fi"}`}
@@ -832,15 +967,15 @@ export default function DigitalPage({
             <ol className="dp-steps">
               <li>
                 <span className="dp-step-num">1</span>
-                Abre los ajustes de Wi-Fi en tu teléfono.
+                {tr(lang, "Abre los ajustes de Wi-Fi en tu teléfono.")}
               </li>
               <li>
                 <span className="dp-step-num">2</span>
-                Escanea el código o elige la red {content.network || "Wi‑Fi"}.
+                {tr(lang, "Escanea el código o elige la red")} {content.network || "Wi‑Fi"}.
               </li>
               <li>
                 <span className="dp-step-num">3</span>
-                Escribe la contraseña y listo.
+                {tr(lang, "Escribe la contraseña y listo.")}
               </li>
             </ol>
           </main>
@@ -848,7 +983,7 @@ export default function DigitalPage({
 
         {page.page_type === "contact" && (
           <main className="dp-contact">
-            <p className="dp-intro">Elige el canal que prefieras.</p>
+            <p className="dp-intro">{tr(lang, "Elige el canal que prefieras.")}</p>
             <div className="dp-methods">
               {content.phone && (
                 <a className="dp-method" href={`tel:${content.phone.replace(/[^\d+]/g, "")}`}>
@@ -856,10 +991,10 @@ export default function DigitalPage({
                     <Phone size={19} />
                   </span>
                   <span className="dp-method-body">
-                    <span className="dp-label">Teléfono</span>
+                    <span className="dp-label">{tr(lang, "Teléfono")}</span>
                     <strong>{content.phone}</strong>
                     <span className="dp-method-cta">
-                      Llamar ahora <ArrowUpRight size={13} />
+                      {tr(lang, "Llamar ahora")} <ArrowUpRight size={13} />
                     </span>
                   </span>
                 </a>
@@ -870,10 +1005,10 @@ export default function DigitalPage({
                     <Mail size={19} />
                   </span>
                   <span className="dp-method-body">
-                    <span className="dp-label">Correo</span>
+                    <span className="dp-label">{tr(lang, "Correo")}</span>
                     <strong>{content.email}</strong>
                     <span className="dp-method-cta">
-                      Escribir correo <ArrowUpRight size={13} />
+                      {tr(lang, "Escribir correo")} <ArrowUpRight size={13} />
                     </span>
                   </span>
                 </a>
@@ -882,7 +1017,7 @@ export default function DigitalPage({
             <div className="dp-cta-row">
               {content.phone && (
                 <a className="dp-btn" href={`tel:${content.phone.replace(/[^\d+]/g, "")}`}>
-                  <Phone size={16} /> Llamar
+                  <Phone size={16} /> {tr(lang, "Llamar")}
                 </a>
               )}
               {content.email && (
@@ -892,19 +1027,23 @@ export default function DigitalPage({
                   onClick={() => flashCopy(content.email, "email")}
                 >
                   {copied === "email" ? <Check size={16} /> : <Copy size={16} />}
-                  {copied === "email" ? "Correo copiado" : "Copiar correo"}
+                  {copied === "email"
+                    ? tr(lang, "Correo copiado")
+                    : tr(lang, "Copiar correo")}
                 </button>
               )}
             </div>
             {!content.phone && !content.email && (
               <div className="dp-empty">
                 <Phone size={24} />
-                <strong>Contacto en preparación</strong>
-                <p>Muy pronto publicaremos nuestros datos de contacto.</p>
+                <strong>{tr(lang, "Contacto en preparación")}</strong>
+                <p>
+                  {tr(lang, "Muy pronto publicaremos nuestros datos de contacto.")}
+                </p>
               </div>
             )}
             <p className="dp-note">
-              Te responderemos lo antes posible.
+              {tr(lang, "Te responderemos lo antes posible.")}
             </p>
           </main>
         )}
@@ -916,10 +1055,9 @@ export default function DigitalPage({
                 <Star key={star} size={20} fill="currentColor" />
               ))}
             </div>
-            <h2>¿Disfrutaste tu visita?</h2>
+            <h2>{tr(lang, "¿Disfrutaste tu visita?")}</h2>
             <blockquote className="dp-quote">
-              “Cada reseña nos ayuda a mejorar y a que más personas nos
-              encuentren.”
+              “{tr(lang, "Cada reseña nos ayuda a mejorar y a que más personas nos encuentren.")}”
             </blockquote>
             {externalUrl ? (
               <a
@@ -928,14 +1066,15 @@ export default function DigitalPage({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <Star size={17} /> Dejar una reseña
+                <Star size={17} /> {tr(lang, "Dejar una reseña")}
               </a>
             ) : (
-              <p className="dp-note">El enlace de reseñas estará disponible pronto.</p>
+              <p className="dp-note">
+                {tr(lang, "El enlace de reseñas estará disponible pronto.")}
+              </p>
             )}
             <p className="dp-note">
-              Solo te toma un minuto y significa mucho para{" "}
-              {page.business_name?.trim() || "nosotros"}.
+              {tr(lang, "Solo te toma un minuto y significa mucho para nosotros.")}
             </p>
           </main>
         )}
@@ -949,9 +1088,9 @@ export default function DigitalPage({
                 <MapPin size={22} />
               </span>
             </div>
-            <p className="dp-label">Estamos aquí</p>
-            <h2>{page.business_name || page.title}</h2>
-            {content.address && <p className="dp-address">{content.address}</p>}
+            <p className="dp-label">{tr(lang, "Estamos aquí")}</p>
+            <h2>{t(page.business_name || page.title)}</h2>
+            {content.address && <p className="dp-address">{t(content.address)}</p>}
             <div className="dp-cta-row">
               {externalUrl ? (
                 <a
@@ -960,10 +1099,12 @@ export default function DigitalPage({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <MapPin size={16} /> Abrir en Google Maps
+                  <MapPin size={16} /> {tr(lang, "Abrir en Google Maps")}
                 </a>
               ) : (
-                <p className="dp-note">La ubicación estará disponible pronto.</p>
+                <p className="dp-note">
+                  {tr(lang, "La ubicación estará disponible pronto.")}
+                </p>
               )}
               {externalUrl && (
                 <button
@@ -972,11 +1113,15 @@ export default function DigitalPage({
                   onClick={() => flashCopy(externalUrl, "maps")}
                 >
                   {copied === "maps" ? <Check size={16} /> : <Copy size={16} />}
-                  {copied === "maps" ? "Enlace copiado" : "Copiar enlace"}
+                  {copied === "maps"
+                    ? tr(lang, "Enlace copiado")
+                    : tr(lang, "Copiar enlace")}
                 </button>
               )}
             </div>
-            <p className="dp-note">Se abre tu app de mapas en una pestaña nueva.</p>
+            <p className="dp-note">
+              {tr(lang, "Se abre tu app de mapas en una pestaña nueva.")}
+            </p>
           </main>
         )}
 
@@ -995,16 +1140,16 @@ export default function DigitalPage({
                 </span>
               )}
               <div className="dp-bubble">
-                <strong>{brandName}</strong>
-                <p>¡Hola! 👋 ¿En qué te podemos ayudar hoy?</p>
-                <span className="dp-bubble-time">En línea</span>
+                <strong>{t(page.business_name || brandName)}</strong>
+                <p>{tr(lang, "¡Hola! 👋 ¿En qué te podemos ayudar hoy?")}</p>
+                <span className="dp-bubble-time">{tr(lang, "En línea")}</span>
               </div>
             </div>
-            <h2>Escríbenos por WhatsApp</h2>
+            <h2>{tr(lang, "Escríbenos por WhatsApp")}</h2>
             <p className="dp-hint">
               {waNumber
-                ? `Conversación directa al ${prettyPhone(waNumber)}.`
-                : "Atención personalizada al instante."}
+                ? `${tr(lang, "Conversación directa al")} ${prettyPhone(waNumber)}.`
+                : tr(lang, "Atención personalizada al instante.")}
             </p>
             <div className="dp-cta-row">
               {externalUrl ? (
@@ -1014,10 +1159,10 @@ export default function DigitalPage({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <MessageCircle size={17} /> Abrir chat
+                  <MessageCircle size={17} /> {tr(lang, "Abrir chat")}
                 </a>
               ) : (
-                <p className="dp-note">El chat estará disponible pronto.</p>
+                <p className="dp-note">{tr(lang, "El chat estará disponible pronto.")}</p>
               )}
               {waNumber && (
                 <button
@@ -1026,31 +1171,39 @@ export default function DigitalPage({
                   onClick={() => flashCopy(prettyPhone(waNumber), "wa")}
                 >
                   {copied === "wa" ? <Check size={16} /> : <Copy size={16} />}
-                  {copied === "wa" ? "Número copiado" : "Copiar número"}
+                  {copied === "wa"
+                    ? tr(lang, "Número copiado")
+                    : tr(lang, "Copiar número")}
                 </button>
               )}
             </div>
-            <p className="dp-note">Respondemos normalmente en pocos minutos.</p>
+            <p className="dp-note">
+              {tr(lang, "Respondemos normalmente en pocos minutos.")}
+            </p>
           </main>
         )}
 
         <div className="dp-share">
-          <span>Comparte esta página</span>
+          <span>{tr(lang, "Comparte esta página")}</span>
           <button
             type="button"
             className="dp-share-btn"
-            onClick={() => flashCopy(window.location.href, "page")}
-            aria-label="Copiar enlace de esta página"
+            onClick={() => flashCopy(shareUrl, "page")}
+            aria-label={tr(lang, "Copiar enlace de esta página")}
           >
             {copied === "page" ? <Check size={14} /> : <ExternalLink size={14} />}
-            {copied === "page" ? "Enlace copiado" : "Copiar enlace"}
+            {copied === "page"
+              ? tr(lang, "Enlace copiado")
+              : tr(lang, "Copiar enlace")}
           </button>
         </div>
       </div>
 
       <footer className="digital-footer dp-footer">
         <span className="dp-footer-mark">ENLÁZATE</span>
-        <span className="powered-by">Tu negocio, más conectado.</span>
+        <span className="powered-by">
+          {tr(lang, "Tu negocio, más conectado.")}
+        </span>
         <span className="footer-author">By Francisco Leocadio</span>
       </footer>
     </div>

@@ -6,6 +6,8 @@ export type MenuItemMeta = {
   name_en?: string;
   description_en?: string;
   allergens?: string[];
+  tags?: string[];
+  featured?: boolean;
 };
 
 export type MenuI18n = {
@@ -14,6 +16,19 @@ export type MenuI18n = {
   categories?: Record<string, { name_en?: string }>;
   items?: Record<string, MenuItemMeta>;
 };
+
+export const ITEM_TAGS: { code: string; es: string; en: string }[] = [
+  { code: "recommended", es: "Recomendado", en: "Recommended" },
+  { code: "spicy", es: "Picante", en: "Spicy" },
+  { code: "vegetarian", es: "Vegetariano", en: "Vegetarian" },
+  { code: "new", es: "Nuevo", en: "New" },
+];
+
+export function itemTagLabel(code: string, lang: MenuLang): string {
+  const found = ITEM_TAGS.find((tag) => tag.code === code);
+  if (!found) return code;
+  return lang === "en" ? found.en : found.es;
+}
 
 export const ALLERGENS: { code: string; es: string; en: string }[] = [
   { code: "gluten", es: "Gluten", en: "Gluten" },
@@ -282,6 +297,87 @@ const EN: Record<string, string> = {
   "Nuestro TikTok": "Our TikTok",
   "Eventos privados": "Private events",
   "Menú infantil": "Kids menu",
+  "Carta actualizada al instante": "Menu updated instantly",
+  "Acceso Wi-Fi": "Wi-Fi access",
+  "Conéctate en un toque": "Connect in one tap",
+  "Hablemos cuando quieras": "Let's talk anytime",
+  "Tu opinión nos ayuda a crecer": "Your feedback helps us grow",
+  "Ven a visitarnos": "Come visit us",
+  "Atención directa y rápida": "Fast, direct service",
+  "Enlaces": "Links",
+  "Todo tu mundo en un solo lugar": "Your whole world in one place",
+  "Pronto tendremos enlaces aquí": "Links coming soon",
+  "Estamos preparando todos nuestros accesos directos.": "We are preparing all our quick links.",
+  "Redes sociales": "Social networks",
+  "Comparte esta página": "Share this page",
+  "Copiar enlace": "Copy link",
+  "Copiar enlace de esta página": "Copy this page link",
+  "Enlace copiado": "Link copied",
+  "No encontramos esta página": "We could not find this page",
+  "Cargando…": "Loading…",
+  "Destacado": "Featured",
+  "Recomendado": "Recommended",
+  "Picante": "Spicy",
+  "Vegetariano": "Vegetarian",
+  "Nuevo": "New",
+  "Agotado": "Sold out",
+  "sección": "section",
+  "secciones": "sections",
+  "Reseñas verificadas": "Verified reviews",
+  "Respuesta rápida": "Quick reply",
+  "Chat directo": "Direct chat",
+  "Red:": "Network:",
+  "Con contraseña": "Password protected",
+  "Red abierta": "Open network",
+  "Red disponible": "Available network",
+  "Escanea el código o copia la contraseña para entrar.": "Scan the code or copy the password to join.",
+  "Esta red no requiere contraseña.": "This network does not need a password.",
+  "Contraseña": "Password",
+  "Mostrar contraseña": "Show password",
+  "Ocultar contraseña": "Hide password",
+  "Copiar contraseña": "Copy password",
+  "Contraseña copiada": "Password copied",
+  "Escanea para conectar": "Scan to connect",
+  "Abre los ajustes de Wi-Fi en tu teléfono.": "Open the Wi-Fi settings on your phone.",
+  "Escanea el código o elige la red": "Scan the code or choose the network",
+  "Escribe la contraseña y listo.": "Enter the password and you are done.",
+  "Elige el canal que prefieras.": "Choose your preferred channel.",
+  "Llamar ahora": "Call now",
+  "Escribir correo": "Send email",
+  "Correo copiado": "Email copied",
+  "Copiar correo": "Copy email",
+  "Contacto en preparación": "Contact details coming soon",
+  "Muy pronto publicaremos nuestros datos de contacto.": "We will publish our contact details very soon.",
+  "Te responderemos lo antes posible.": "We will reply as soon as possible.",
+  "¿Disfrutaste tu visita?": "Did you enjoy your visit?",
+  "Cada reseña nos ayuda a mejorar y a que más personas nos encuentren.": "Every review helps us improve and helps more people find us.",
+  "Dejar una reseña": "Leave a review",
+  "El enlace de reseñas estará disponible pronto.": "The review link will be available soon.",
+  "Solo te toma un minuto y significa mucho para nosotros.": "It only takes a minute and means a lot to us.",
+  "Estamos aquí": "We are here",
+  "Abrir en Google Maps": "Open in Google Maps",
+  "La ubicación estará disponible pronto.": "The location will be available soon.",
+  "Se abre tu app de mapas en una pestaña nueva.": "Your maps app opens in a new tab.",
+  "¡Hola! 👋 ¿En qué te podemos ayudar hoy?": "Hi! 👋 How can we help you today?",
+  "En línea": "Online",
+  "Escríbenos por WhatsApp": "Message us on WhatsApp",
+  "Conversación directa al": "Direct chat with",
+  "Atención personalizada al instante.": "Instant personal service.",
+  "Abrir chat": "Open chat",
+  "El chat estará disponible pronto.": "Chat will be available soon.",
+  "Número copiado": "Number copied",
+  "Copiar número": "Copy number",
+  "Respondemos normalmente en pocos minutos.": "We usually reply in a few minutes.",
+  "Próximamente": "Coming soon",
+  "Anterior": "Previous",
+  "Siguiente": "Next",
+  "Avisos de pedido": "Order alerts",
+  "Activar avisos de pedido": "Enable order alerts",
+  "Te avisamos cuando tu pedido esté listo, aunque tengas el móvil bloqueado.": "We will notify you when your order is ready, even if your phone is locked.",
+  "Avisos activados": "Alerts on",
+  "No se pudieron activar los avisos.": "Could not enable alerts.",
+  "Tu pedido está listo": "Your order is ready",
+  "Tu negocio, más conectado.": "Your business, more connected.",
 };
 
 export function tr(lang: MenuLang, text: string): string {

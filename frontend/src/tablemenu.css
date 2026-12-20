@@ -1568,3 +1568,89 @@
 .tm-allergen-note{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#fff7e8;color:#7a5412;font-size:12.5px;line-height:1.45}
 .tm-allergens{margin:6px 0 0!important;font-size:11.5px!important;color:#7a5412!important;line-height:1.45}
 .tm-allergens span{font-weight:700}
+
+/* Avisos de pedido listo y etiquetas del menú */
+.tm-notify-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 700 10.5px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.tm-notify-btn:disabled { opacity: 0.6; cursor: wait; }
+
+.tm-notify-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #9fe8d8;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.tm-notify-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid #dbe7eb;
+  border-radius: 10px;
+  background: #f6fbfb;
+  color: #4f6b7c;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.tm-notify-hint svg { flex-shrink: 0; margin-top: 2px; color: #19aaa6; }
+
+.tm-notify-notice {
+  margin: 8px 0 0;
+  color: #d9f4f2;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tm-item-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0 3px;
+}
+
+.tm-item-badge {
+  display: inline-flex;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font: 700 9px/1.3 Inter, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tm-item-badge.featured { background: #0f8a86; color: #fff; }
+.tm-item-badge.tag-recommended { background: #eaf7f6; color: #0f8a86; }
+.tm-item-badge.tag-spicy { background: #fdeceb; color: #b3261e; }
+.tm-item-badge.tag-vegetarian { background: #e9f9ef; color: #15803d; }
+.tm-item-badge.tag-new { background: #fff4df; color: #9b6711; }
+
+.tm-item.sold-out { opacity: 0.65; }
+.tm-item.sold-out .tm-item-image { filter: grayscale(0.7); }
+.tm-item.sold-out .tm-price { text-decoration: line-through; }
+
+.tm-soldout {
+  display: inline-flex;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eef1f4;
+  color: #5b6a78;
+  font: 700 9.5px/1.2 Inter, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}

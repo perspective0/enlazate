@@ -757,7 +757,7 @@ function public_table_menu(string $slug, string $publicId): never {
         $categories->execute([$page['id']]);
         $page['categories'] = $categories->fetchAll();
         foreach ($page['categories'] as &$category) {
-            $items = db()->prepare('SELECT * FROM digital_page_items WHERE category_id = ? AND is_available = 1 ORDER BY sort_order, id');
+            $items = db()->prepare('SELECT * FROM digital_page_items WHERE category_id = ? ORDER BY sort_order, id');
             $items->execute([$category['id']]);
             $category['items'] = $items->fetchAll();
         }
@@ -1259,6 +1259,13 @@ function table_admin_order_update(int $pageId, int $orderId, array $admin): neve
         'status' => $status,
         'cancel_reason' => null,
     ], (int)$admin['id'], (string)($_SESSION['admin_name'] ?? ''));
+    if (in_array($status, ['ready', 'delivered'], true)) {
+        $pushed = $order;
+        $pushed['id'] = $orderId;
+        after_response(function () use ($pdo, $pushed, $status): void {
+            table_push_notify_order($pdo, $pushed, $status);
+        });
+    }
     json_response(['item' => table_admin_order_payload($pdo, table_admin_order_find($pdo, $pageId, $orderId), true)]);
 }
 
@@ -1282,6 +1289,11 @@ function table_admin_order_cancel(int $pageId, int $orderId, array $admin): neve
         'status' => 'cancelled',
         'cancel_reason' => $reason,
     ], (int)$admin['id'], (string)($_SESSION['admin_name'] ?? ''));
+    $pushed = $order;
+    $pushed['id'] = $orderId;
+    after_response(function () use ($pdo, $pushed, $reason): void {
+        table_push_notify_order($pdo, $pushed, 'cancelled', $reason);
+    });
     json_response(['item' => table_admin_order_payload($pdo, table_admin_order_find($pdo, $pageId, $orderId), true)]);
 }
 

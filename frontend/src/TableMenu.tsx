@@ -33,6 +33,7 @@ import {
   allergenLabel,
   autoText,
   getMenuI18n,
+  itemTagLabel,
   tr,
   useAutoTranslations,
   type MenuLang,
@@ -44,6 +45,9 @@ type Item = {
   description: string | null;
   price_dop: number | string | null;
   image_url: string | null;
+  is_available?: number | string;
+  tags?: string[];
+  featured?: boolean;
 };
 type Category = { id: number; name: string; items: Item[] };
 type Participant = {
@@ -236,6 +240,124 @@ async function call<T>(
   return data as T;
 }
 
+function urlBase64ToUint8Array(value: string) {
+  const padding = "=".repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const bytes = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index += 1)
+    bytes[index] = raw.charCodeAt(index);
+  return bytes;
+}
+
+async function subscribeOrderPush(
+  api: string,
+  base: string,
+  token: string,
+  lang: MenuLang,
+): Promise<boolean> {
+  void api;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  try {
+    const keyResponse = await fetch(`${base}/push/key`, {
+      headers: token ? { "X-Table-Token": token } : {},
+    });
+    const key = await keyResponse.json().catch(() => ({}));
+    if (!keyResponse.ok || !key.enabled || !key.publicKey) return false;
+    const registration = await navigator.serviceWorker.register("/staff-sw.js");
+    await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(String(key.publicKey)),
+      });
+    }
+    const data = subscription.toJSON();
+    if (!data.endpoint || !data.keys?.p256dh || !data.keys?.auth) return false;
+    const saved = await fetch(`${base}/push/subscribe`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { "X-Table-Token": token } : {}),
+      },
+      body: JSON.stringify({
+        lang,
+        subscription: {
+          endpoint: data.endpoint,
+          keys: { p256dh: data.keys.p256dh, auth: data.keys.auth },
+        },
+      }),
+    });
+    return saved.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function showOrderSystemNotification(
+  title: string,
+  body: string,
+  tag: string,
+  url: string,
+) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const options: NotificationOptions = {
+    body,
+    icon: "/brand-symbol.png",
+    badge: "/brand-symbol.png",
+    tag,
+    data: { url },
+    silent: false,
+    vibrate: [300, 100, 300],
+    renotify: true,
+    timestamp: Date.now(),
+  };
+  try {
+    if ("serviceWorker" in navigator) {
+      const registration = await navigator.serviceWorker.register("/staff-sw.js");
+      await registration.showNotification(title, options);
+      return;
+    }
+  } catch {
+    /* intenta con la API directa */
+  }
+  try {
+    new Notification(title, options);
+  } catch {
+    /* el aviso de la página sigue funcionando */
+  }
+}
+
+function playOrderChime() {
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!Ctx) return;
+    const context = new Ctx();
+    const play = (frequency: number, start: number) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, context.currentTime + start);
+      gain.gain.exponentialRampToValueAtTime(0.18, context.currentTime + start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + start + 0.28);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(context.currentTime + start);
+      oscillator.stop(context.currentTime + start + 0.3);
+    };
+    play(880, 0);
+    play(1175, 0.18);
+    window.setTimeout(() => void context.close().catch(() => {}), 900);
+  } catch {
+    /* sin sonido disponible */
+  }
+}
+
 function safeLinkUrl(value: unknown) {
   const raw = String(value || "").trim();
   if (!raw) return "";
@@ -321,6 +443,15 @@ export default function TableMenu({
   } | null>(null);
   const [wifiOpen, setWifiOpen] = useState(false);
   const [wifiCopied, setWifiCopied] = useState(false);
+  const [notifyPermission, setNotifyPermission] = useState<
+    NotificationPermission | "unsupported"
+  >(
+    typeof Notification !== "undefined"
+      ? Notification.permission
+      : "unsupported",
+  );
+  const [notifyBusy, setNotifyBusy] = useState(false);
+  const [notifyNotice, setNotifyNotice] = useState("");
   const [langState, setLangState] = useState<MenuLang>(() => {
     try {
       const saved = window.localStorage.getItem(`enlazate:lang:${slug}`);
@@ -413,6 +544,26 @@ export default function TableMenu({
       detail,
       status: last.status,
     });
+    if (last.status === "ready") playOrderChime();
+    if (
+      document.visibilityState === "hidden" &&
+      (last.status === "ready" || last.status === "cancelled")
+    ) {
+      const pushTitle =
+        langNow === "en"
+          ? `Order #${last.order_number} ${last.status === "ready" ? "is ready" : "was cancelled"}`
+          : `Pedido #${last.order_number} ${last.status === "ready" ? "listo" : "cancelado"}`;
+      const pushBody =
+        last.status === "cancelled" && last.cancel_reason
+          ? last.cancel_reason
+          : details[last.status] || orderStatusText(last.status, langNow);
+      void showOrderSystemNotification(
+        pushTitle,
+        pushBody,
+        `table-order-${last.order_number}-${last.status}`,
+        window.location.pathname,
+      );
+    }
     if (orderAlertTimer.current !== undefined)
       window.clearTimeout(orderAlertTimer.current);
     orderAlertTimer.current = window.setTimeout(
@@ -583,6 +734,59 @@ export default function TableMenu({
   }, [data?.me?.public_id, checkSession, loadLive]);
 
   const meId = data?.me?.public_id || "";
+
+  // Si el cliente ya dio permiso, registra su móvil para recibir el aviso de
+  // pedido listo aunque la pantalla esté bloqueada o la pestaña dormida.
+  useEffect(() => {
+    if (!meId || notifyPermission !== "granted") return;
+    let active = true;
+    void subscribeOrderPush(
+      api,
+      base,
+      readToken(storageKey),
+      langState,
+    ).then((ok) => {
+      if (active && ok) setNotifyNotice("");
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, base, langState, meId, notifyPermission, storageKey]);
+
+  const enableOrderNotifications = async () => {
+    if (!("Notification" in window)) {
+      setNotifyNotice(tr(langRef.current, "No se pudieron activar los avisos."));
+      window.setTimeout(() => setNotifyNotice(""), 5000);
+      return;
+    }
+    setNotifyBusy(true);
+    try {
+      const permission =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+      setNotifyPermission(permission);
+      if (permission === "granted") {
+        await subscribeOrderPush(
+          api,
+          base,
+          readToken(storageKey),
+          langRef.current,
+        );
+        setNotifyNotice(tr(langRef.current, "Avisos activados"));
+      } else {
+        setNotifyNotice(
+          tr(langRef.current, "No se pudieron activar los avisos."),
+        );
+      }
+      window.setTimeout(() => setNotifyNotice(""), 5000);
+    } catch {
+      setNotifyNotice(tr(langRef.current, "No se pudieron activar los avisos."));
+      window.setTimeout(() => setNotifyNotice(""), 5000);
+    } finally {
+      setNotifyBusy(false);
+    }
+  };
 
   const loadCarts = useCallback(async () => {
     try {
@@ -986,7 +1190,11 @@ export default function TableMenu({
   const menuCategories = page.categories
     .map((category) => {
       const displayName = categoryName(category);
-      const items = category.items.map((item) => {
+      const items = [...category.items]
+        .sort(
+          (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)),
+        )
+        .map((item) => {
         const meta = i18n.items?.[String(item.id)];
         const displayItemName =
           lang === "en" && meta?.name_en?.trim()
@@ -1010,6 +1218,8 @@ export default function TableMenu({
           displayName: displayItemName,
           displayDescription,
           allergens,
+          tags: Array.isArray(meta?.tags) ? meta.tags : [],
+          featured: Boolean(meta?.featured || item.featured),
         };
       });
       let filtered = items;
@@ -1117,10 +1327,29 @@ export default function TableMenu({
               <span className="tm-me-name">
                 <ShieldCheck size={13} /> {me.display_name}
               </span>
+              {notifyPermission === "granted" ? (
+                <span className="tm-notify-on">
+                  <Bell size={11} /> {tr(lang, "Avisos activados")}
+                </span>
+              ) : (
+                notifyPermission !== "unsupported" && (
+                  <button
+                    type="button"
+                    className="tm-notify-btn"
+                    onClick={() => void enableOrderNotifications()}
+                    disabled={notifyBusy}
+                  >
+                    <Bell size={12} /> {tr(lang, "Activar avisos de pedido")}
+                  </button>
+                )
+              )}
               <button type="button" className="tm-me-leave" onClick={leaveDevice}>
                 <LogOut size={12} /> {tr(lang, "Quitar dispositivo")}
               </button>
             </div>
+          )}
+          {me && notifyNotice && (
+            <p className="tm-notify-notice">{notifyNotice}</p>
           )}
         </div>
       </header>
@@ -1222,6 +1451,16 @@ export default function TableMenu({
       {me && (
         <main className="tm-main">
           {notice && <p className="tm-gate-notice">{tr(lang, notice)}</p>}
+          {notifyPermission !== "granted" &&
+            notifyPermission !== "unsupported" && (
+              <p className="tm-notify-hint">
+                <Bell size={12} />{" "}
+                {tr(
+                  lang,
+                  "Te avisamos cuando tu pedido esté listo, aunque tengas el móvil bloqueado.",
+                )}
+              </p>
+            )}
           {recovery && (
             <div className="tm-recovery" role="status">
               <ClipboardCheck size={18} />
@@ -1634,8 +1873,15 @@ export default function TableMenu({
             >
               <h2>{category.displayName}</h2>
               <ul>
-                {category.items.map((item) => (
-                  <li key={item.id} className="tm-item">
+                {category.items.map((item) => {
+                  const soldOut =
+                    item.is_available === 0 || item.is_available === "0";
+                  const tags = Array.isArray(item.tags) ? item.tags : [];
+                  return (
+                  <li
+                    key={item.id}
+                    className={`tm-item${soldOut ? " sold-out" : ""}`}
+                  >
                     {item.image_url && (
                       <img className="tm-item-image" src={item.image_url} alt="" />
                     )}
@@ -1644,7 +1890,11 @@ export default function TableMenu({
                         <strong>{item.displayName}</strong>
                         <div className="tm-item-actions">
                           <span className="tm-price">{money(item.price_dop)}</span>
-                          {item.price_dop !== null && (
+                          {soldOut ? (
+                            <span className="tm-soldout">
+                              {tr(lang, "Agotado")}
+                            </span>
+                          ) : item.price_dop !== null ? (
                             <button
                               type="button"
                               className="tm-add"
@@ -1658,9 +1908,26 @@ export default function TableMenu({
                                 <Plus size={15} />
                               )}
                             </button>
-                          )}
+                          ) : null}
                         </div>
                       </div>
+                      {(item.featured || tags.length > 0) && (
+                        <div className="tm-item-badges">
+                          {item.featured && (
+                            <span className="tm-item-badge featured">
+                              {tr(lang, "Destacado")}
+                            </span>
+                          )}
+                          {tags.map((code) => (
+                            <span
+                              className={`tm-item-badge tag-${code}`}
+                              key={code}
+                            >
+                              {itemTagLabel(code, lang)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {item.displayDescription && (
                         <p>{item.displayDescription}</p>
                       )}
@@ -1674,7 +1941,8 @@ export default function TableMenu({
                       )}
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </section>
           ))}

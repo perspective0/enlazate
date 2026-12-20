@@ -2,3 +2,191 @@
 .digital-page-form .digital-page-publish-option input{width:15px;height:15px;margin:0;accent-color:#19aaa6}
 .digital-page-form .modal-actions{position:sticky;bottom:-32px;z-index:3;margin:18px -32px -32px;padding:12px 32px 18px;border-top:1px solid #e8edf0;background:#fff;box-shadow:0 -8px 18px #ffffffd9}
 @media(max-width:700px){.digital-page-form .modal-actions{bottom:-25px;margin:18px -20px -25px;padding:11px 20px 14px}}
+
+/* Identidad de marca, imágenes y etiquetas del menú */
+.brand-style-editor {
+  margin: 18px 0 0;
+  padding: 18px;
+  border: 1px solid #e4e9ed;
+  border-radius: 12px;
+  background: #fbfcfd;
+}
+
+.brand-accent-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.brand-accent-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid #dbe3e8;
+  border-radius: 999px;
+  background: #fff;
+  color: #4c5d6b;
+  font: 600 11px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.brand-accent-options button span {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+}
+
+.brand-accent-options button.selected {
+  border-color: #19aaa6;
+  box-shadow: 0 0 0 2px rgba(25, 170, 166, 0.18);
+  color: #0c233f;
+}
+
+.brand-accent-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.brand-accent-custom label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  color: #4f5c66;
+  font-weight: 600;
+}
+
+.brand-accent-custom input[type="color"] {
+  width: 54px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid #d5dce2;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.brand-accent-custom input:not([type="color"]) {
+  width: 110px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #d5dce2;
+  border-radius: 8px;
+  font: 600 12px Inter, sans-serif;
+}
+
+.digital-image-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.digital-image-field-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.digital-image-preview {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 1px solid #dfe7ec;
+  border-radius: 12px;
+  background: #f4f8fa;
+  color: #8a9aa8;
+  font-size: 10px;
+  object-fit: contain;
+  overflow: hidden;
+}
+
+.digital-image-preview.cover {
+  width: 128px;
+  height: 68px;
+  object-fit: cover;
+}
+
+.digital-image-preview.placeholder {
+  border-style: dashed;
+}
+
+.digital-image-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.digital-image-upload input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.digital-image-clear {
+  border: 0;
+  background: transparent;
+  color: #a1372f;
+  font: 600 11px Inter, sans-serif;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.digital-image-hint {
+  color: #7b8a97;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.digital-image-error {
+  color: #a1372f;
+  font-size: 10.5px;
+}
+
+.digital-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+}
+
+.digital-item-tags em {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef4f7;
+  color: #4d6274;
+  font: 700 9px/1.3 Inter, sans-serif;
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.digital-item-tags em.featured {
+  background: #eaf7f6;
+  color: #0f8a86;
+}
+
+.digital-tags-field {
+  margin-top: 14px;
+}
+
+.digital-featured-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: #33424f;
+  font-size: 12px;
+  font-weight: 600;
+}

@@ -7,6 +7,10 @@ function menu_meta_allergens(): array {
     return ['gluten','crustaceans','eggs','fish','peanuts','soy','milk','nuts','celery','mustard','sesame','sulphites','lupins','molluscs'];
 }
 
+function menu_meta_tags(): array {
+    return ['recommended', 'spicy', 'vegetarian', 'new'];
+}
+
 function menu_meta_clean_category(array $meta): array {
     $name = trim((string)($meta['name_en'] ?? ''));
     if (mb_strlen($name) > 120) $name = mb_substr($name, 0, 120);
@@ -23,7 +27,13 @@ function menu_meta_clean_item(array $meta): array {
     foreach (menu_meta_allergens() as $code) {
         if (in_array($code, $raw, true)) $allergens[] = $code;
     }
-    return ['name_en' => $name, 'description_en' => $description, 'allergens' => $allergens];
+    $tags = [];
+    $rawTags = is_array($meta['tags'] ?? null) ? $meta['tags'] : [];
+    foreach (menu_meta_tags() as $code) {
+        if (in_array($code, $rawTags, true)) $tags[] = $code;
+    }
+    $featured = in_array($meta['featured'] ?? false, [true, 1, '1'], true);
+    return ['name_en' => $name, 'description_en' => $description, 'allergens' => $allergens, 'tags' => $tags, 'featured' => $featured];
 }
 
 function menu_meta_read(int $pageId): array {
@@ -58,24 +68,34 @@ function menu_meta_delete(int $pageId, string $section, int $id): void {
 // Añade a las filas devueltas al panel los campos en inglés y los alérgenos.
 function menu_meta_apply(array $page): array {
     $i18n = is_array($page['content']['menu_i18n'] ?? null) ? $page['content']['menu_i18n'] : [];
-    foreach (($page['categories'] ?? []) as &$category) {
-        $meta = is_array($i18n['categories'][(string)$category['id']] ?? null) ? $i18n['categories'][(string)$category['id']] : [];
-        $category['name_en'] = (string)($meta['name_en'] ?? '');
-        foreach (($category['items'] ?? []) as &$item) {
+    if (isset($page['categories']) && is_array($page['categories'])) {
+        foreach ($page['categories'] as &$category) {
+            $meta = is_array($i18n['categories'][(string)$category['id']] ?? null) ? $i18n['categories'][(string)$category['id']] : [];
+            $category['name_en'] = (string)($meta['name_en'] ?? '');
+            if (isset($category['items']) && is_array($category['items'])) {
+                foreach ($category['items'] as &$item) {
+                    $itemMeta = is_array($i18n['items'][(string)$item['id']] ?? null) ? $i18n['items'][(string)$item['id']] : [];
+                    $item['name_en'] = (string)($itemMeta['name_en'] ?? '');
+                    $item['description_en'] = (string)($itemMeta['description_en'] ?? '');
+                    $item['allergens'] = is_array($itemMeta['allergens'] ?? null) ? array_values(array_intersect(menu_meta_allergens(), $itemMeta['allergens'])) : [];
+                    $item['tags'] = is_array($itemMeta['tags'] ?? null) ? array_values(array_intersect(menu_meta_tags(), $itemMeta['tags'])) : [];
+                    $item['featured'] = in_array($itemMeta['featured'] ?? false, [true, 1, '1'], true);
+                }
+                unset($item);
+            }
+        }
+        unset($category);
+    }
+    if (isset($page['items']) && is_array($page['items'])) {
+        foreach ($page['items'] as &$item) {
             $itemMeta = is_array($i18n['items'][(string)$item['id']] ?? null) ? $i18n['items'][(string)$item['id']] : [];
             $item['name_en'] = (string)($itemMeta['name_en'] ?? '');
             $item['description_en'] = (string)($itemMeta['description_en'] ?? '');
             $item['allergens'] = is_array($itemMeta['allergens'] ?? null) ? array_values(array_intersect(menu_meta_allergens(), $itemMeta['allergens'])) : [];
+            $item['tags'] = is_array($itemMeta['tags'] ?? null) ? array_values(array_intersect(menu_meta_tags(), $itemMeta['tags'])) : [];
+            $item['featured'] = in_array($itemMeta['featured'] ?? false, [true, 1, '1'], true);
         }
         unset($item);
     }
-    unset($category);
-    foreach (($page['items'] ?? []) as &$item) {
-        $itemMeta = is_array($i18n['items'][(string)$item['id']] ?? null) ? $i18n['items'][(string)$item['id']] : [];
-        $item['name_en'] = (string)($itemMeta['name_en'] ?? '');
-        $item['description_en'] = (string)($itemMeta['description_en'] ?? '');
-        $item['allergens'] = is_array($itemMeta['allergens'] ?? null) ? array_values(array_intersect(menu_meta_allergens(), $itemMeta['allergens'])) : [];
-    }
-    unset($item);
     return $page;
 }

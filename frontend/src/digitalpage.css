@@ -1149,6 +1149,70 @@
 .dp-allergen-note{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#fff7e8;color:#7a5412;font-size:12.5px;line-height:1.45}
 .dp-item-allergens{margin:6px 0 0;font-size:11.5px;color:#7a5412;line-height:1.45}
 
+/* ---------- Idioma en todas las páginas, etiquetas y agotados ---------- */
+
+.dp-hero-lang{margin:0 0 20px}
+
+.digital-page.dp .dp-hero .dp-lang-switch{
+  margin:0;
+  background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.18);
+}
+
+.digital-page.dp .dp-hero .dp-lang-switch button{color:#d9f4f2;font-size:11.5px;padding:5px 13px}
+
+.digital-page.dp .dp-hero .dp-lang-switch button.is-active{background:#fff;color:#0c233f}
+
+.dp-lang-switch button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+.lt-lang{display:flex;justify-content:center;margin:16px 0 0}
+
+.lt-lang .dp-lang-switch{margin:0}
+
+.dp-item-badges{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 0}
+
+.dp-item-badge{
+  display:inline-flex;
+  align-items:center;
+  padding:3px 8px;
+  border-radius:999px;
+  font:700 9.5px/1.2 Inter,sans-serif;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+}
+
+.dp-item-badge.featured{background:linear-gradient(135deg,var(--dp-accent-dark),var(--dp-accent));color:#fff}
+
+.dp-item-badge.tag-recommended{background:var(--dp-accent-soft);color:var(--dp-accent-dark)}
+
+.dp-item-badge.tag-spicy{background:#fdeceb;color:#b3261e}
+
+.dp-item-badge.tag-vegetarian{background:#e9f9ef;color:#15803d}
+
+.dp-item-badge.tag-new{background:#fff4df;color:#9b6711}
+
+.dp-item-badge.soldout{background:#eef1f4;color:#5b6a78}
+
+.dp-item.is-sold-out{opacity:.72}
+
+.dp-item.is-sold-out .dp-item-img{filter:grayscale(.7)}
+
+.dp-item.is-sold-out .dp-item-price{text-decoration:line-through;background:#f1f4f6;border-color:#dfe6eb;color:#7b8b99}
+
+.digital-page.dp.linktree{--dp-teal:var(--dp-accent);--dp-teal-dark:var(--dp-accent-dark)}
+
+.digital-page.dp.linktree .lt-eyebrow{color:var(--dp-accent-dark)}
+
+.digital-page.dp.linktree .lt-avatar-fallback{background:linear-gradient(150deg,var(--dp-accent-dark),var(--dp-accent))}
+
+.digital-page.dp.linktree .lt-social{color:var(--dp-accent-dark)}
+
+.digital-page.dp.linktree .lt-social[data-brand="web"]{background:var(--dp-accent-soft)}
+
+.digital-page.dp.linktree .lt-link:hover{border-color:var(--dp-accent-line)}
+
+.digital-page.dp.linktree .lt-link:hover .lt-link-arrow{color:var(--dp-accent-dark)}
+
 /* ============================================================
    ENLÁZATE · Acabados v2 de la vista pública
    Un acento de color por tipo de página, tarjetas más limpias
