@@ -141,9 +141,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const data = event.notification.data || {};
+async function handleNotificationActivation(data) {
   const isStaff =
     typeof data.url === "string" && data.url.startsWith("/staff");
   const targetPath =
@@ -153,31 +151,32 @@ self.addEventListener("notificationclick", (event) => {
   const targetUrl = new URL(targetPath, self.location.origin).href;
   const tab = new URL(targetPath, self.location.origin).searchParams.get("tab");
   const tabName = tab === "requests" || tab === "tables" ? tab : "orders";
-
-  event.waitUntil(
-    (async () => {
-      const list = await self.clients.matchAll({
-        type: "window",
-        includeUncontrolled: true,
-      });
-      const target = new URL(targetUrl);
-      for (const client of list) {
-        try {
-          const url = new URL(client.url);
-          if (isStaff && url.pathname.startsWith("/staff")) {
-            await client.focus();
-            client.postMessage({ type: "staff-tab", tab: tabName });
-            return;
-          }
-          if (!isStaff && url.pathname === target.pathname) {
-            await client.focus();
-            return;
-          }
-        } catch {
-          /* ignora clientes con URL inválida */
-        }
+  const list = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true,
+  });
+  const target = new URL(targetUrl);
+  for (const client of list) {
+    try {
+      const url = new URL(client.url);
+      if (isStaff && url.pathname.startsWith("/staff")) {
+        await client.focus();
+        client.postMessage({ type: "staff-tab", tab: tabName });
+        return "focused";
       }
-      await self.clients.openWindow(targetUrl);
-    })(),
-  );
+      if (!isStaff && url.pathname === target.pathname) {
+        await client.focus();
+        return "focused";
+      }
+    } catch {
+      /* ignora clientes con URL inválida */
+    }
+  }
+  await self.clients.openWindow(targetUrl);
+  return "opened";
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(handleNotificationActivation(event.notification.data || {}));
 });
