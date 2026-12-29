@@ -64,6 +64,8 @@ type Data = {
     logo_url: string | null;
     cover_url: string | null;
     content?: {
+      theme?: string;
+      logo_style?: string;
       business_links?: {
         wifi_enabled?: boolean | number | string;
         wifi_network?: string;
@@ -1278,8 +1280,11 @@ export default function TableMenu({
     window.setTimeout(() => setWifiCopied(false), 2000);
   };
 
+  const darkTheme = page.content?.theme === "dark";
+  const circleLogo = page.content?.logo_style === "circle";
+
   return (
-    <div className="tm-page">
+    <div className={`tm-page${darkTheme ? " theme-dark" : ""}`}>
       <header className="tm-hero">
         {page.cover_url && (
           <img className="tm-cover" src={page.cover_url} alt="" aria-hidden="true" />
@@ -1287,7 +1292,11 @@ export default function TableMenu({
         <div className="tm-hero-body">
           <div className="tm-brand-row">
             {page.logo_url ? (
-              <img className="tm-logo" src={page.logo_url} alt={page.title} />
+              <img
+                className={`tm-logo${circleLogo ? " is-circle" : ""}`}
+                src={page.logo_url}
+                alt={page.title}
+              />
             ) : (
               <span className="tm-logo tm-logo-fallback">
                 {page.title.slice(0, 1).toUpperCase()}
