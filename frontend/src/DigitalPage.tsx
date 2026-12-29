@@ -454,6 +454,7 @@ export default function DigitalPage({
     }
     if (page.page_type === "menu") {
       const menuI18n = getMenuI18n(page.content);
+      if (pageContent.menu_note) autoTexts.push(String(pageContent.menu_note));
       for (const category of page.categories || []) {
         if (!menuI18n.categories?.[String(category.id)]?.name_en?.trim())
           autoTexts.push(category.name);
@@ -549,6 +550,11 @@ export default function DigitalPage({
     0,
   );
   const phoneNumber = content.phone || "";
+  const menuNote =
+    lang === "en"
+      ? String(content.menu_note_en || "").trim() ||
+        autoText(autoTranslations, String(content.menu_note || "").trim())
+      : String(content.menu_note || "").trim();
   const waNumber = externalUrl.match(/wa\.me\/(\d+)/)?.[1] || "";
   const TypeIcon = meta.Icon;
 
@@ -907,6 +913,7 @@ export default function DigitalPage({
                 })}
               </>
             )}
+            {menuNote && <p className="dp-menu-note">{menuNote}</p>}
           </main>
         )}
 

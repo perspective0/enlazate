@@ -2308,10 +2308,32 @@ function ContentFields({
 }) {
   if (type === "menu")
     return (
-      <p className="digital-content-note">
-        <BookOpen size={15} />
-        El contenido del menú se administra abajo en Secciones y productos.
-      </p>
+      <>
+        <p className="digital-content-note">
+          <BookOpen size={15} />
+          El contenido del menú se administra abajo en Secciones y productos.
+        </p>
+        <div className="digital-content-fields">
+          <label>
+            Nota del menú <span className="optional">(opcional)</span>
+            <input
+              value={content.menu_note || ""}
+              maxLength={190}
+              onChange={(event) => onChange("menu_note", event.target.value)}
+              placeholder="Ej. No incluye impuestos"
+            />
+          </label>
+          <label>
+            Nota del menú en inglés <span className="optional">(opcional)</span>
+            <input
+              value={content.menu_note_en || ""}
+              maxLength={190}
+              onChange={(event) => onChange("menu_note_en", event.target.value)}
+              placeholder="Ej. Taxes not included"
+            />
+          </label>
+        </div>
+      </>
     );
   if (type === "linktree")
     return (
