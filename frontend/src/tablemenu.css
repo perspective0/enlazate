@@ -181,6 +181,20 @@
   color: var(--tm-muted);
 }
 
+.tm-menu-note {
+  margin: 18px 0 0;
+  padding: 11px 14px;
+  border: 1px solid var(--tm-line);
+  border-radius: 12px;
+  background: var(--tm-mist);
+  color: var(--tm-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .tm-empty {
   text-align: center;
   color: var(--tm-muted);
@@ -267,11 +281,13 @@
 
 .tm-footer {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   max-width: 760px;
   margin: 0 auto;
   padding: 16px 20px 28px;
+  background: transparent;
   font-size: 11.5px;
   color: var(--tm-muted);
   border-top: 1px solid var(--tm-line);
@@ -1889,6 +1905,12 @@
 .tm-page.theme-dark .tm-order-status.ready { background: rgba(34, 197, 94, 0.2); color: #86efac; }
 .tm-page.theme-dark .tm-order-status.delivered { background: rgba(255, 255, 255, 0.1); color: #cbd5e1; }
 .tm-page.theme-dark .tm-order-status.cancelled { background: rgba(224, 82, 77, 0.22); color: #ffb4ae; }
+
+.tm-page.theme-dark .tm-menu-note {
+  border-color: rgba(246, 196, 69, 0.32);
+  background: rgba(246, 196, 69, 0.1);
+  color: #f7d58a;
+}
 
 .tm-page.theme-dark .tm-allergen-note {
   background: rgba(246, 196, 69, 0.14);

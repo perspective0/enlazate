@@ -61,6 +61,8 @@ type Data = {
     content?: {
       theme?: string;
       logo_style?: string;
+      menu_note?: string;
+      menu_note_en?: string;
       business_links?: {
         wifi_enabled?: boolean | number | string;
         wifi_network?: string;
@@ -1093,6 +1095,9 @@ export default function TableMenu({
           autoTexts.push(item.description);
       }
     }
+    const rawMenuNote = String(data.page.content?.menu_note || "").trim();
+    if (rawMenuNote && !String(data.page.content?.menu_note_en || "").trim())
+      autoTexts.push(rawMenuNote);
     const rawLinks = data.page.content?.business_links?.links;
     if (Array.isArray(rawLinks))
       for (const link of rawLinks) {
@@ -1249,6 +1254,49 @@ export default function TableMenu({
 
   const darkTheme = page.content?.theme === "dark";
   const circleLogo = page.content?.logo_style === "circle";
+  const menuNote =
+    lang === "en"
+      ? String(page.content?.menu_note_en || "").trim() ||
+        autoText(autoTranslations, String(page.content?.menu_note || "").trim())
+      : String(page.content?.menu_note || "").trim();
+  const bizSection = hasBusinessLinks ? (
+    <section className="tm-biz" aria-label={tr(lang, "Enlaces del negocio")}>
+      <div className="tm-biz-head">
+        <h2>{tr(lang, "Enlaces del negocio")}</h2>
+        <small>{tr(lang, "Wi‑Fi y contacto")}</small>
+      </div>
+      <div className="tm-biz-row">
+        {showWifi && (
+          <button
+            type="button"
+            className="tm-biz-chip wifi"
+            onClick={() => {
+              setWifiCopied(false);
+              setWifiOpen(true);
+            }}
+          >
+            <Wifi size={15} /> Wi‑Fi
+          </button>
+        )}
+        {businessLinks.map((link, index) => (
+          <a
+            key={`${link.label}-${index}`}
+            className="tm-biz-chip"
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="tm-biz-icon">
+              <BrandMark name={linkBrand(link.url).key} size={15} />
+            </span>
+            {lang === "en"
+              ? tr(lang, autoText(autoTranslations, link.label))
+              : link.label}
+          </a>
+        ))}
+      </div>
+    </section>
+  ) : null;
 
   return (
     <div className={`tm-page${darkTheme ? " theme-dark" : ""}`}>
@@ -1578,44 +1626,7 @@ export default function TableMenu({
               <Receipt size={16} /> {tr(lang, "Pedir la cuenta")}
             </button>
           </section>
-          {hasBusinessLinks && (
-            <section className="tm-biz" aria-label={tr(lang, "Enlaces del negocio")}>
-              <div className="tm-biz-head">
-                <h2>{tr(lang, "Enlaces del negocio")}</h2>
-                <small>{tr(lang, "Wi‑Fi y contacto")}</small>
-              </div>
-              <div className="tm-biz-row">
-                {showWifi && (
-                  <button
-                    type="button"
-                    className="tm-biz-chip wifi"
-                    onClick={() => {
-                      setWifiCopied(false);
-                      setWifiOpen(true);
-                    }}
-                  >
-                    <Wifi size={15} /> Wi‑Fi
-                  </button>
-                )}
-                {businessLinks.map((link, index) => (
-                  <a
-                    key={`${link.label}-${index}`}
-                    className="tm-biz-chip"
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span className="tm-biz-icon">
-                      <BrandMark name={linkBrand(link.url).key} size={15} />
-                    </span>
-                    {lang === "en"
-                      ? tr(lang, autoText(autoTranslations, link.label))
-                      : link.label}
-                  </a>
-                ))}
-              </div>
-            </section>
-          )}
+          {bizSection}
           {requests.filter((request) => request.status === "open").length >
             0 && (
             <div className="tm-request-list">
@@ -1924,8 +1935,11 @@ export default function TableMenu({
               </ul>
             </section>
           ))}
+          {menuNote && <p className="tm-menu-note">{menuNote}</p>}
         </main>
       )}
+
+      {!me && bizSection && <div className="tm-main">{bizSection}</div>}
 
       {me && activeCart && savedCount > 0 && (
         <button
