@@ -1683,3 +1683,241 @@
 @media (prefers-reduced-motion: reduce) {
   .digital-page.dp * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Logo circular sin borde ---------- */
+
+.digital-page.dp .dp-logo.is-circle {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  padding: 0;
+  object-fit: cover;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32);
+}
+
+/* ---------- Tema oscuro (content.theme = "dark") ---------- */
+
+.digital-page.dp.theme-dark {
+  --dp-ink: #f7f2e6;
+  --dp-muted: rgba(232, 227, 214, 0.64);
+  --dp-line: rgba(255, 255, 255, 0.09);
+  background:
+    radial-gradient(1100px 520px at 86% -8%, rgba(43, 183, 177, 0.28), transparent 62%),
+    radial-gradient(900px 620px at 0% 36%, rgba(246, 196, 69, 0.12), transparent 58%),
+    linear-gradient(180deg, #06181c 0%, #07191d 46%, #041013 100%);
+  color: var(--dp-ink);
+}
+
+.digital-page.dp.theme-dark .dp-hero {
+  border-bottom: 1px solid rgba(246, 196, 69, 0.14);
+}
+
+.digital-page.dp.theme-dark .dp-body > main,
+.digital-page.dp.theme-dark .dp-share {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.digital-page.dp.theme-dark .dp-tabs {
+  border-color: rgba(246, 196, 69, 0.2);
+  background: rgba(5, 22, 26, 0.86);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+}
+
+.digital-page.dp.theme-dark .dp-tab {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e9f2ef;
+}
+
+.digital-page.dp.theme-dark .dp-tab span {
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--dp-accent, #f6c445);
+}
+
+.digital-page.dp.theme-dark .dp-tab:hover {
+  border-color: rgba(246, 196, 69, 0.4);
+  background: rgba(246, 196, 69, 0.16);
+  color: #fff7e0;
+}
+
+.digital-page.dp.theme-dark .dp-tab.is-active {
+  border-color: transparent;
+  background: linear-gradient(135deg, #f6c445, #f0a81f);
+  color: #1b1305;
+  box-shadow: 0 8px 18px rgba(246, 196, 69, 0.28);
+}
+
+.digital-page.dp.theme-dark .dp-tab.is-active span {
+  background: rgba(0, 0, 0, 0.14);
+  color: #1b1305;
+}
+
+.digital-page.dp.theme-dark .dp-menu-section {
+  border-color: rgba(246, 196, 69, 0.16);
+  background: linear-gradient(180deg, rgba(9, 33, 37, 0.92), rgba(5, 21, 25, 0.94));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+}
+
+.digital-page.dp.theme-dark .dp-menu-head {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+  background: linear-gradient(120deg, rgba(246, 196, 69, 0.18), rgba(43, 183, 177, 0.1) 55%, transparent);
+}
+
+.digital-page.dp.theme-dark .dp-menu-index {
+  background: rgba(246, 196, 69, 0.16);
+  color: var(--dp-accent, #f6c445);
+  box-shadow: inset 0 0 0 1px rgba(246, 196, 69, 0.35);
+}
+
+.digital-page.dp.theme-dark .dp-menu-head h2 {
+  color: #fff7e8;
+}
+
+.digital-page.dp.theme-dark .dp-menu-count {
+  color: rgba(232, 227, 214, 0.52);
+}
+
+.digital-page.dp.theme-dark .dp-item {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.digital-page.dp.theme-dark .dp-item:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.digital-page.dp.theme-dark .dp-item-name {
+  color: #fff7e8;
+}
+
+.digital-page.dp.theme-dark .dp-item-desc {
+  color: rgba(232, 227, 214, 0.64);
+}
+
+.digital-page.dp.theme-dark .dp-item-price {
+  border-color: rgba(246, 196, 69, 0.38);
+  background: rgba(246, 196, 69, 0.14);
+  color: var(--dp-accent, #f6c445);
+}
+
+.digital-page.dp.theme-dark .dp-item-badge.featured {
+  background: linear-gradient(135deg, var(--dp-accent, #f6c445), #f0a81f);
+  color: #1b1305;
+}
+
+.digital-page.dp.theme-dark .dp-item-badge.tag-recommended {
+  background: rgba(43, 183, 177, 0.18);
+  color: #7be3dc;
+}
+
+.digital-page.dp.theme-dark .dp-item-badge.tag-new {
+  background: rgba(246, 196, 69, 0.18);
+  color: var(--dp-accent, #f6c445);
+}
+
+.digital-page.dp.theme-dark .dp-item-badge.tag-spicy {
+  background: rgba(224, 82, 77, 0.22);
+  color: #ffb4ae;
+}
+
+.digital-page.dp.theme-dark .dp-item-badge.tag-vegetarian {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+
+.digital-page.dp.theme-dark .dp-item-badge.soldout {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(232, 227, 214, 0.6);
+}
+
+.digital-page.dp.theme-dark .dp-item.is-sold-out .dp-item-price {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(232, 227, 214, 0.5);
+}
+
+.digital-page.dp.theme-dark .dp-pager {
+  border-top-color: rgba(255, 255, 255, 0.07);
+  background: rgba(0, 0, 0, 0.18);
+  color: rgba(232, 227, 214, 0.55);
+}
+
+.digital-page.dp.theme-dark .dp-pager button {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e9f2ef;
+}
+
+.digital-page.dp.theme-dark .dp-pager button:hover:not(:disabled) {
+  border-color: rgba(246, 196, 69, 0.45);
+  background: rgba(246, 196, 69, 0.16);
+  color: #fff7e0;
+}
+
+.digital-page.dp.theme-dark .dp-menu-empty {
+  color: rgba(232, 227, 214, 0.5);
+}
+
+.digital-page.dp.theme-dark .dp-menu-note {
+  border-color: rgba(246, 196, 69, 0.32);
+  background: rgba(246, 196, 69, 0.1);
+  color: var(--dp-accent, #f6c445);
+}
+
+.digital-page.dp.theme-dark .dp-allergen-note {
+  background: rgba(246, 196, 69, 0.12);
+  color: #f7d58a;
+}
+
+.digital-page.dp.theme-dark .dp-item-allergens {
+  color: #f7d58a;
+}
+
+.digital-page.dp.theme-dark .dp-empty {
+  color: var(--dp-accent, #f6c445);
+}
+
+.digital-page.dp.theme-dark .dp-empty strong {
+  color: #fff7e8;
+}
+
+.digital-page.dp.theme-dark .dp-empty p {
+  color: var(--dp-muted);
+}
+
+.digital-page.dp.theme-dark .dp-share {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
+  background: rgba(9, 33, 37, 0.72);
+  color: rgba(232, 227, 214, 0.62);
+}
+
+.digital-page.dp.theme-dark .dp-share-btn {
+  border-color: rgba(246, 196, 69, 0.32);
+  background: rgba(246, 196, 69, 0.12);
+  color: var(--dp-accent, #f6c445);
+}
+
+.digital-page.dp.theme-dark .dp-share-btn:hover {
+  border-color: var(--dp-accent, #f6c445);
+  background: rgba(246, 196, 69, 0.22);
+  color: #fff7e0;
+}
+
+.digital-page.dp.theme-dark .dp-footer {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(4, 16, 19, 0), #041013);
+}
+
+.digital-page.dp.theme-dark .dp-footer-mark {
+  color: #fff7e8;
+}
+
+.digital-page.dp.theme-dark .dp-footer .powered-by {
+  color: rgba(232, 227, 214, 0.55);
+}
+
+.digital-page.dp.theme-dark .dp-footer .footer-author {
+  color: rgba(232, 227, 214, 0.38);
+}

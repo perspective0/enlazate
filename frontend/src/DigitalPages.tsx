@@ -816,6 +816,8 @@ function BrandStyleEditor({
   onChange: (key: string, value: string) => void;
 }) {
   const current = String(content.accent_color || "").toLowerCase();
+  const darkTheme = content.theme === "dark";
+  const circleLogo = content.logo_style === "circle";
   return (
     <section className="brand-style-editor">
       <div className="digital-builder-heading">
@@ -874,6 +876,56 @@ function BrandStyleEditor({
             Usar color del tipo
           </button>
         )}
+      </div>
+      <div className="digital-builder-heading brand-theme-heading">
+        <div>
+          <p className="eyebrow">APARIENCIA</p>
+          <h3>Tema y logo</h3>
+          <p>
+            Elige fondo claro u oscuro y si el logo se muestra circular y sin
+            borde.
+          </p>
+        </div>
+      </div>
+      <div className="brand-accent-options" role="group" aria-label="Tema de la página">
+        <button
+          type="button"
+          className={darkTheme ? "" : "selected"}
+          aria-pressed={!darkTheme}
+          onClick={() => onChange("theme", "")}
+        >
+          <span
+            style={{ background: "#ffffff", boxShadow: "inset 0 0 0 1px #d5dce2" }}
+          />
+          Claro
+        </button>
+        <button
+          type="button"
+          className={darkTheme ? "selected" : ""}
+          aria-pressed={darkTheme}
+          onClick={() => onChange("theme", "dark")}
+        >
+          <span style={{ background: "#08262b" }} />
+          Oscuro
+        </button>
+      </div>
+      <div className="digital-publish-control">
+        <div>
+          <strong>Logo circular sin borde</strong>
+          <small>Recorta el logo en círculo y quita el marco.</small>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={circleLogo}
+          className={`digital-switch ${circleLogo ? "on" : ""}`}
+          onClick={() => onChange("logo_style", circleLogo ? "" : "circle")}
+          aria-label={
+            circleLogo ? "Quitar estilo circular del logo" : "Logo circular sin borde"
+          }
+        >
+          <span />
+        </button>
       </div>
     </section>
   );

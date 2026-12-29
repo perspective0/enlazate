@@ -699,7 +699,7 @@ export default function DigitalPage({
 
   return (
     <div
-      className={`digital-page dp ${page.page_type}`}
+      className={`digital-page dp ${page.page_type}${content.theme === "dark" ? " theme-dark" : ""}`}
       style={accentStyle(content.accent_color)}
     >
       <div className="dp-hero">
@@ -718,7 +718,11 @@ export default function DigitalPage({
           <div className="dp-hero-lang">{langSwitch}</div>
           <div className="dp-identity">
             {page.logo_url ? (
-              <img className="dp-logo" src={page.logo_url} alt="" />
+              <img
+                className={`dp-logo${content.logo_style === "circle" ? " is-circle" : ""}`}
+                src={page.logo_url}
+                alt=""
+              />
             ) : (
               <span className="dp-monogram" aria-hidden="true">
                 {initials(brandName)}

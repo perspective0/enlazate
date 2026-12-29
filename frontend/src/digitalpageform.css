@@ -12,6 +12,16 @@
   background: #fbfcfd;
 }
 
+.brand-style-editor .brand-theme-heading {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e6edf1;
+}
+
+.brand-style-editor .digital-publish-control {
+  margin-top: 12px;
+}
+
 .brand-accent-options {
   display: flex;
   flex-wrap: wrap;
