@@ -69,6 +69,7 @@ if (preg_match('#^/api/digital-pages/([a-z0-9-]+)/(view|click)$#',$path,$m) && $
 if ($path==='/api/digital-pages' && $method==='GET') { try{$s=db()->query("SELECT id,slug,page_type,title,subtitle,logo_url,cover_url,content FROM digital_pages WHERE is_public=1 ORDER BY created_at DESC");$items=$s->fetchAll();foreach($items as &$i)$i['content']=$i['content']?json_decode($i['content'],true):[];json_response(['items'=>$items]);}catch(Throwable $e){json_response(['message'=>'Páginas no disponibles'],503);}}
 if (str_starts_with($path,'/api/admin/digital-pages')) {
  $admin=require_admin();
+ $validImagePath=static fn(string $v):bool=>mb_strlen($v)<=500&&(preg_match('#^/(?!/)[^\s]*$#',$v)===1||(filter_var($v,FILTER_VALIDATE_URL)&&in_array(strtolower((string)parse_url($v,PHP_URL_SCHEME)),['http','https'],true)));
  if(in_array($method,['POST','PUT','PATCH','DELETE'],true)&&($_SERVER['HTTP_X_CSRF_TOKEN']??'')!==$admin['csrf'])json_response(['message'=>'Token CSRF inválido'],419);
  try {
   if($path==='/api/admin/digital-pages'&&$method==='GET'){
@@ -84,7 +85,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
    if($type==='contact'&&trim((string)($content['phone']??''))===''&&trim((string)($content['email']??''))==='')json_response(['message'=>'Indica al menos un teléfono o correo electrónico'],422);
    if($type==='contact'&&!empty($content['email'])&&!filter_var($content['email'],FILTER_VALIDATE_EMAIL))json_response(['message'=>'El correo electrónico no es válido'],422);
    if(in_array($type,['reviews','maps','whatsapp'],true)&&empty($content['url']))json_response(['message'=>'El enlace de esta experiencia es obligatorio'],422);
-   foreach(['logo_url','cover_url'] as $imageField)if(!empty($d[$imageField])&&(mb_strlen((string)$d[$imageField])>500||!filter_var($d[$imageField],FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($d[$imageField],PHP_URL_SCHEME)),['http','https'],true)))json_response(['message'=>'Las imágenes deben usar una URL HTTP o HTTPS de hasta 500 caracteres'],422);
+   foreach(['logo_url','cover_url'] as $imageField)if(!empty($d[$imageField])&&!$validImagePath(trim((string)$d[$imageField])))json_response(['message'=>'Las imágenes deben usar una URL HTTP(S) o una ruta que empiece por / (máx. 500 caracteres)'],422);
    if(isset($content['accent_color'])&&!preg_match('/^#[0-9a-fA-F]{6}$/',(string)$content['accent_color']))$content['accent_color']='';
    $publicValue=$d['is_public']??1;if(!in_array($publicValue,[0,1,'0','1',false,true],true))json_response(['message'=>'El estado de publicación no es válido'],422);$public=in_array($publicValue,[1,'1',true],true)?1:0;
    $slug=preg_replace('/[^a-z0-9]+/','-',strtolower(iconv('UTF-8','ASCII//TRANSLIT',$title))).'-'.strtolower(substr(bin2hex(random_bytes(3)),0,5));
@@ -125,7 +126,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
     if($page['page_type']==='contact'&&!empty($content['email'])&&!filter_var($content['email'],FILTER_VALIDATE_EMAIL))json_response(['message'=>'El correo electrónico no es válido'],422);
     if(in_array($page['page_type'],['reviews','maps','whatsapp'],true)&&empty($content['url']))json_response(['message'=>'El enlace de esta experiencia es obligatorio'],422);
     $logo=trim((string)($d['logo_url']??$page['logo_url']??''));$cover=trim((string)($d['cover_url']??$page['cover_url']??''));
-    foreach([$logo,$cover] as $imageUrl)if($imageUrl!==''&&(mb_strlen($imageUrl)>500||!filter_var($imageUrl,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($imageUrl,PHP_URL_SCHEME)),['http','https'],true)))json_response(['message'=>'Las imágenes deben usar una URL HTTP o HTTPS de hasta 500 caracteres'],422);
+    foreach([$logo,$cover] as $imageUrl)if($imageUrl!==''&&!$validImagePath($imageUrl))json_response(['message'=>'Las imágenes deben usar una URL HTTP(S) o una ruta que empiece por / (máx. 500 caracteres)'],422);
     if(isset($content['accent_color'])&&!preg_match('/^#[0-9a-fA-F]{6}$/',(string)$content['accent_color']))$content['accent_color']='';
     $publicValue=$d['is_public']??$page['is_public'];if(!in_array($publicValue,[0,1,'0','1',false,true],true))json_response(['message'=>'El estado de publicación no es válido'],422);$public=in_array($publicValue,[1,'1',true],true)?1:0;
     $pdo->prepare('UPDATE digital_pages SET title=?,subtitle=?,logo_url=?,cover_url=?,content=?,is_public=? WHERE id=?')->execute([$title,$subtitle===''?null:$subtitle,$logo===''?null:$logo,$cover===''?null:$cover,json_encode($content,JSON_UNESCAPED_UNICODE),$public,$pageId]);

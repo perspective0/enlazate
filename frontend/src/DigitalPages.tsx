@@ -755,10 +755,11 @@ function ImageUploadField({
       <label>
         {label} <span className="optional">(opcional)</span>
         <input
-          type="url"
+          type="text"
+          inputMode="url"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="https://…"
+          placeholder="https://… o /ruta"
         />
       </label>
       <div className="digital-image-field-row">
