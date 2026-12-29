@@ -17,8 +17,8 @@
       "destination": "https://enlazate.onrender.com/share/:path*"
     },
     {
-      "source": "/r/:path*",
-      "destination": "https://enlazate.onrender.com/r/:path*"
+      "source": "/r/:code([A-Z0-9]{12})",
+      "destination": "https://enlazate.onrender.com/r/:code"
     },
     {
       "source": "/(.*)",
