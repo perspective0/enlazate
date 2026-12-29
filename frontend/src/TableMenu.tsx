@@ -21,13 +21,8 @@ import {
   Wifi,
   Copy,
   Check,
-  Camera,
-  MessageCircle,
-  Star,
-  Phone,
-  Globe,
-  Link2,
 } from "lucide-react";
+import { BrandMark, linkBrand } from "./brandMark";
 import "./tablemenu.css";
 import {
   allergenLabel,
@@ -368,34 +363,6 @@ function safeLinkUrl(value: unknown) {
   return `https://${raw.replace(/^\/+/, "")}`;
 }
 
-function businessLinkIcon(label: string, url: string) {
-  const text = `${label} ${url}`.toLowerCase();
-  if (text.includes("instagram")) return <Camera size={15} />;
-  if (text.includes("whatsapp") || text.includes("wa.me"))
-    return <MessageCircle size={15} />;
-  if (
-    text.includes("map") ||
-    text.includes("llegar") ||
-    text.includes("ubicac")
-  )
-    return <MapPin size={15} />;
-  if (
-    text.includes("reseñ") ||
-    text.includes("opinion") ||
-    text.includes("google")
-  )
-    return <Star size={15} />;
-  if (text.includes("tel:") || text.includes("llama") || text.includes("phone"))
-    return <Phone size={15} />;
-  if (
-    text.includes("facebook") ||
-    text.includes("tiktok") ||
-    text.includes("web") ||
-    text.includes(".com")
-  )
-    return <Globe size={15} />;
-  return <Link2 size={15} />;
-}
 
 export default function TableMenu({
   api,
@@ -1638,7 +1605,9 @@ export default function TableMenu({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {businessLinkIcon(link.label, link.url)}
+                    <span className="tm-biz-icon">
+                      <BrandMark name={linkBrand(link.url).key} size={15} />
+                    </span>
                     {lang === "en"
                       ? tr(lang, autoText(autoTranslations, link.label))
                       : link.label}

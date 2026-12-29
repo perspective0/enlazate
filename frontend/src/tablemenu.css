@@ -1463,6 +1463,21 @@
   flex-shrink: 0;
 }
 
+.tm-biz-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f6c445;
+  color: #1b1305;
+  flex-shrink: 0;
+}
+
+.tm-biz-chip .tm-biz-icon svg {
+  color: inherit;
+}
+
 .tm-biz-chip:hover {
   border-color: var(--tm-teal);
 }
@@ -1738,7 +1753,7 @@
 .tm-page.theme-dark .tm-price,
 .tm-page.theme-dark .tm-line-note-open,
 .tm-page.theme-dark .tm-line-note-text,
-.tm-page.theme-dark .tm-biz-chip svg,
+.tm-page.theme-dark .tm-biz-chip > svg,
 .tm-page.theme-dark .tm-order-steps li.current span,
 .tm-page.theme-dark .tm-close-request:hover {
   color: #f6c445;
