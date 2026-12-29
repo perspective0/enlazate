@@ -165,7 +165,7 @@ const linkBrands: LinkBrand[] = [
   { key: "threads", test: /threads\.net/i },
   { key: "telegram", test: /t\.me|telegram\./i },
   { key: "whatsapp", test: /wa\.me|whatsapp\.com/i },
-  { key: "maps", test: /maps\.google|goo\.gl\/maps/i },
+  { key: "maps", test: /maps\.google|goo\.gl\/maps|maps\.app\.goo\.gl/i },
   { key: "mail", test: /^mailto:/i },
   { key: "phone", test: /^tel:/i },
 ];
@@ -455,6 +455,12 @@ export default function DigitalPage({
     if (page.page_type === "menu") {
       const menuI18n = getMenuI18n(page.content);
       if (pageContent.menu_note) autoTexts.push(String(pageContent.menu_note));
+      const rawLinks = pageContent.business_links?.links;
+      if (Array.isArray(rawLinks))
+        for (const link of rawLinks) {
+          const label = String(link?.label || "").trim();
+          if (label) autoTexts.push(label);
+        }
       for (const category of page.categories || []) {
         if (!menuI18n.categories?.[String(category.id)]?.name_en?.trim())
           autoTexts.push(category.name);
@@ -555,6 +561,19 @@ export default function DigitalPage({
       ? String(content.menu_note_en || "").trim() ||
         autoText(autoTranslations, String(content.menu_note || "").trim())
       : String(content.menu_note || "").trim();
+  const menuLinks =
+    content.business_links && Array.isArray(content.business_links.links)
+      ? content.business_links.links
+          .map((link: PageLink) => ({
+            label: String(link?.label || "").trim().slice(0, 40),
+            url: String(link?.url || "").trim(),
+          }))
+          .filter(
+            (link: { label: string; url: string }) =>
+              link.label && /^https?:\/\//i.test(link.url),
+          )
+          .slice(0, 6)
+      : [];
   const waNumber = externalUrl.match(/wa\.me\/(\d+)/)?.[1] || "";
   const TypeIcon = meta.Icon;
 
@@ -722,6 +741,28 @@ export default function DigitalPage({
                 </li>
               ))}
             </ul>
+          )}
+          {page.page_type === "menu" && menuLinks.length > 0 && (
+            <div
+              className="dp-biz-links"
+              aria-label={tr(lang, "Enlaces del negocio")}
+            >
+              {menuLinks.map((link, index) => (
+                <a
+                  key={`${link.url}-${index}`}
+                  className="dp-biz-link"
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span className="dp-biz-icon">
+                    <BrandMark name={linkBrand(link.url).key} size={15} />
+                  </span>
+                  <span>{t(link.label)}</span>
+                  <ArrowUpRight size={13} className="dp-biz-arrow" />
+                </a>
+              ))}
+            </div>
           )}
         </div>
       </div>
