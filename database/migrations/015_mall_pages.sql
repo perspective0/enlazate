@@ -1,0 +1,1 @@
+ALTER TABLE digital_pages MODIFY page_type ENUM('menu','wifi','contact','reviews','maps','whatsapp','linktree','mall') NOT NULL;
