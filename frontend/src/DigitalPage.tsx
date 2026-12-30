@@ -16,6 +16,7 @@ import {
   Phone,
   QrCode,
   Star,
+  Store,
   Wifi,
 } from "lucide-react";
 import { BrandMark, linkBrand } from "./brandMark";
@@ -124,6 +125,11 @@ const typeMeta: Record<
     label: "Enlaces",
     Icon: Link2,
     tagline: "Todo tu mundo en un solo lugar",
+  },
+  mall: {
+    label: "Directorio de locales",
+    Icon: Store,
+    tagline: "Todos los locales en un solo lugar",
   },
 };
 
@@ -582,6 +588,138 @@ export default function DigitalPage({
               })}
             </div>
           )}
+        </div>
+        <footer className="digital-footer dp-footer lt-footer">
+          <span className="dp-footer-mark">ENLÁZATE</span>
+          <span className="powered-by">Powered by Francisco Leocadio</span>
+        </footer>
+      </div>
+    );
+  }
+
+  if (page.page_type === "mall") {
+    const restaurants = Array.isArray(content.restaurants)
+      ? content.restaurants
+      : [];
+    return (
+      <div
+        className={`digital-page dp mall${content.theme === "dark" ? " theme-dark" : ""}`}
+        style={accentStyle(content.accent_color)}
+      >
+        <div className="dp-hero">
+          {page.cover_url && (
+            <img className="dp-hero-media" src={page.cover_url} alt="" />
+          )}
+          <span className="dp-hero-glow" aria-hidden="true" />
+          <div className="dp-hero-inner">
+            <div className="dp-topline">
+              <span className="dp-badge">
+                <Store size={13} />
+                {tr(lang, "Directorio de locales")}
+              </span>
+              <span className="dp-tagline">
+                {tr(lang, "Elige el local que prefieras")}
+              </span>
+            </div>
+            <div className="dp-hero-lang">{langSwitch}</div>
+            <div className="dp-identity">
+              {page.logo_url ? (
+                <img
+                  className={`dp-logo${content.logo_style === "circle" ? " is-circle" : ""}`}
+                  src={page.logo_url}
+                  alt=""
+                />
+              ) : (
+                <span className="dp-monogram" aria-hidden="true">
+                  {initials(brandName)}
+                </span>
+              )}
+              <div className="dp-heading">
+                {page.business_name && (
+                  <p className="dp-eyebrow">{t(page.business_name)}</p>
+                )}
+                <h1 className="dp-title">{t(page.title)}</h1>
+                {page.subtitle && <p className="dp-sub">{t(page.subtitle)}</p>}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="dp-body">
+          <main className="dp-mall">
+            {restaurants.length === 0 ? (
+              <div className="dp-empty">
+                <Store size={24} />
+                <strong>{tr(lang, "Pronto habrá locales aquí")}</strong>
+                <p>
+                  {tr(
+                    lang,
+                    "Estamos preparando el directorio de locales.",
+                  )}
+                </p>
+              </div>
+            ) : (
+              <div className="dp-mall-grid">
+                {restaurants.map((restaurant: any, index: number) => {
+                  const name =
+                    lang === "en" && restaurant.name_en
+                      ? restaurant.name_en
+                      : restaurant.name || "";
+                  const rawLink = String(
+                    restaurant.url || restaurant.page_slug || restaurant.link || "",
+                  ).trim();
+                  const href =
+                    rawLink === ""
+                      ? "#"
+                      : /^https?:\/\//i.test(rawLink)
+                        ? rawLink
+                        : rawLink.startsWith("/")
+                          ? `${window.location.origin}${rawLink}`
+                          : `${window.location.origin}/p/${rawLink}`;
+                  const accent = restaurant.accent_color || "";
+                  return (
+                    <a
+                      className="dp-mall-card"
+                      key={`${restaurant.name}-${index}`}
+                      href={href}
+                      target={href.startsWith("http") ? "_blank" : undefined}
+                      rel={
+                        href.startsWith("http")
+                          ? "noopener noreferrer"
+                          : undefined
+                      }
+                      style={
+                        accent && /^#[0-9a-fA-F]{6}$/.test(accent)
+                          ? ({ "--mall-accent": accent } as any)
+                          : undefined
+                      }
+                    >
+                      <span className="dp-mall-logo">
+                        {restaurant.logo_url ? (
+                          <img src={restaurant.logo_url} alt="" />
+                        ) : (
+                          <span className="dp-mall-monogram">
+                            {initials(String(name || "?"))}
+                          </span>
+                        )}
+                      </span>
+                      <span className="dp-mall-copy">
+                        <strong>{name}</strong>
+                        {restaurant.description && (
+                          <small>{restaurant.description}</small>
+                        )}
+                        {restaurant.place && (
+                          <small className="dp-mall-place">
+                            {restaurant.place}
+                          </small>
+                        )}
+                      </span>
+                      <ArrowUpRight size={16} className="dp-mall-arrow" />
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </main>
         </div>
         <footer className="digital-footer dp-footer lt-footer">
           <span className="dp-footer-mark">ENLÁZATE</span>

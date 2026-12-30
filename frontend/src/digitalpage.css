@@ -1921,3 +1921,24 @@
 .digital-page.dp.theme-dark .dp-footer .footer-author {
   color: rgba(232, 227, 214, 0.38);
 }
+
+/* Directorio de locales (mall) */
+.dp-mall { padding: 24px 0; }
+.dp-mall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.dp-mall-card {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px; border: 1px solid var(--dp-accent-line, #e4e9ed);
+  background: #fff; color: inherit; text-decoration: none;
+  border-radius: 12px; transition: transform .15s ease, box-shadow .15s ease;
+}
+.dp-mall-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.dp-mall-logo { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; flex-shrink: 0; display: grid; place-items: center; background: var(--mall-accent, var(--dp-accent, #19aaa6)); color: #fff; font-weight: 700; }
+.dp-mall-logo img { width: 100%; height: 100%; object-fit: cover; }
+.dp-mall-monogram { font-size: 20px; }
+.dp-mall-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dp-mall-copy strong { font-size: 14px; }
+.dp-mall-copy small { font-size: 11px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-mall-place { color: var(--mall-accent, var(--dp-accent, #19aaa6)); font-weight: 600; }
+.dp-mall-arrow { color: #9ca3af; flex-shrink: 0; }
+.theme-dark .dp-mall-card { background: #0f1f2a; border-color: #1f3344; color: #e4edf5; }
+.theme-dark .dp-mall-copy small { color: #9eacb9; }

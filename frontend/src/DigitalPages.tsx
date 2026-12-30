@@ -23,6 +23,7 @@ import {
   EyeOff,
   ArrowUp,
   ArrowDown,
+  Building2,
   BarChart3,
   MousePointerClick,
   TrendingUp,
@@ -41,7 +42,8 @@ type PageType =
   | "reviews"
   | "maps"
   | "whatsapp"
-  | "linktree";
+  | "linktree"
+  | "mall";
 type PageFilter =
   | "all"
   | "menu"
@@ -145,6 +147,12 @@ const pageTypes: PageKind[] = [
     description: "Reúne todos tus links en una sola página.",
     Icon: Link2,
   },
+  {
+    id: "mall",
+    label: "Directorio de locales",
+    description: "Lista de restaurantes o locales con su logo y color.",
+    Icon: Building2,
+  },
 ];
 const filters: { id: PageFilter; label: string }[] = [
   { id: "all", label: "Todas" },
@@ -152,6 +160,7 @@ const filters: { id: PageFilter; label: string }[] = [
   { id: "wifi", label: "Wi-Fi" },
   { id: "contact", label: "Contacto" },
   { id: "linktree", label: "Enlaces" },
+  { id: "mall", label: "Locales" },
   { id: "links", label: "Enlaces externos" },
   { id: "private", label: "No públicas" },
 ];
@@ -163,6 +172,7 @@ const typeLabel: Record<PageType, string> = {
   maps: "Ubicación",
   whatsapp: "WhatsApp",
   linktree: "Enlaces",
+  mall: "Directorio de locales",
 };
 
 async function request<T = any>(
@@ -289,6 +299,7 @@ export default function DigitalPages({
       wifi: items.filter((page) => page.page_type === "wifi").length,
       contact: items.filter((page) => page.page_type === "contact").length,
       linktree: items.filter((page) => page.page_type === "linktree").length,
+      mall: items.filter((page) => page.page_type === "mall").length,
       links: items.filter((page) =>
         ["reviews", "maps", "whatsapp"].includes(page.page_type),
       ).length,
@@ -557,6 +568,15 @@ export default function DigitalPages({
                       <Link2 size={14} />
                       {Array.isArray(content.links) ? content.links.length : 0}{" "}
                       enlaces configurados
+                    </p>
+                  )}
+                  {page.page_type === "mall" && (
+                    <p className="digital-page-preview">
+                      <Building2 size={14} />
+                      {Array.isArray(content.restaurants)
+                        ? content.restaurants.length
+                        : 0}{" "}
+                      locales configurados
                     </p>
                   )}
                   <div className="digital-page-card-link">
@@ -1217,6 +1237,15 @@ function CreateDigitalPage({
             </span>
           </div>
         )}
+        {type === "mall" && (
+          <div className="digital-page-hint">
+            <Building2 size={16} />
+            <span>
+              Después de crear la página podrás agregar, ordenar y eliminar los
+              locales con su logo y color.
+            </span>
+          </div>
+        )}
         <div className="digital-page-form-hint">
           <Link2 size={15} />
           <span>
@@ -1549,11 +1578,17 @@ function ManagePage({
   const menuItems = page?.items || [];
   const isMenu = page?.page_type === "menu";
   const isLinktree = page?.page_type === "linktree";
+  const isMall = page?.page_type === "mall";
   const pageLinks: PageLink[] = Array.isArray(content.links)
     ? (content.links as PageLink[])
     : [];
   const setPageLinks = (next: PageLink[]) =>
     setContent((current) => ({ ...current, links: next }));
+  const pageRestaurants: any[] = Array.isArray(content.restaurants)
+    ? (content.restaurants as any[])
+    : [];
+  const setPageRestaurants = (next: any[]) =>
+    setContent((current) => ({ ...current, restaurants: next }));
   const businessLinks: BusinessLinks =
     content.business_links && typeof content.business_links === "object"
       ? (content.business_links as BusinessLinks)
@@ -1693,6 +1728,14 @@ function ManagePage({
               )}
               {isLinktree && (
                 <LinkListEditor links={pageLinks} onChange={setPageLinks} />
+              )}
+              {isMall && (
+                <MallRestaurantEditor
+                  restaurants={pageRestaurants}
+                  onChange={setPageRestaurants}
+                  api={api}
+                  csrf={csrf}
+                />
               )}
               <div className="digital-publish-control">
                 <div>
@@ -2395,6 +2438,13 @@ function ContentFields({
         Los enlaces se administran abajo en Lista de enlaces.
       </p>
     );
+  if (type === "mall")
+    return (
+      <p className="digital-content-note">
+        <Building2 size={15} />
+        Los locales se administran abajo en Directorio de locales.
+      </p>
+    );
   if (type === "wifi")
     return (
       <div className="digital-content-fields">
@@ -2469,6 +2519,194 @@ function ContentFields({
         </label>
       )}
     </div>
+  );
+}
+
+function MallRestaurantEditor({
+  restaurants,
+  onChange,
+  api,
+  csrf,
+}: {
+  restaurants: any[];
+  onChange: (next: any[]) => void;
+  api: string;
+  csrf?: string;
+}) {
+  const update = (index: number, key: string, value: any) =>
+    onChange(
+      restaurants.map((restaurant, position) =>
+        position === index ? { ...restaurant, [key]: value } : restaurant,
+      ),
+    );
+  const move = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= restaurants.length) return;
+    const next = [...restaurants];
+    [next[index], next[target]] = [next[target], next[index]];
+    onChange(next);
+  };
+  return (
+    <section className="mall-restaurant-editor">
+      <div className="digital-builder-heading">
+        <div>
+          <p className="eyebrow">DIRECTORIO DE LOCALES</p>
+          <h3>Locales</h3>
+          <p>El orden de esta lista es el que verán tus clientes.</p>
+        </div>
+        <span className="digital-builder-count">
+          {restaurants.length} {restaurants.length === 1 ? "local" : "locales"}
+        </span>
+      </div>
+      {restaurants.length === 0 ? (
+        <div className="digital-builder-empty">
+          <Building2 size={21} />
+          <strong>Aún no hay locales</strong>
+          <span>Agrega tu primer local con su nombre, logo y color.</span>
+        </div>
+      ) : (
+        <ol className="mall-restaurant-list">
+          {restaurants.map((restaurant, index) => (
+            <li key={`mall-${index}`}>
+              <div className="mall-restaurant-head">
+                <span className="mall-restaurant-order">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <div className="mall-restaurant-actions">
+                  <button
+                    type="button"
+                    aria-label={`Subir local ${index + 1}`}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUp size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Bajar local ${index + 1}`}
+                    disabled={index === restaurants.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDown size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="digital-icon-danger"
+                    aria-label={`Eliminar local ${index + 1}`}
+                    onClick={() =>
+                      onChange(
+                        restaurants.filter(
+                          (_, position) => position !== index,
+                        ),
+                      )
+                    }
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+              <div className="mall-restaurant-fields">
+                <label>
+                  Nombre del local
+                  <input
+                    maxLength={80}
+                    value={restaurant.name || ""}
+                    onChange={(event) =>
+                      update(index, "name", event.target.value)
+                    }
+                    placeholder="Ej. Café La Esquina"
+                  />
+                </label>
+                <label>
+                  Descripción <span className="optional">(opcional)</span>
+                  <input
+                    maxLength={120}
+                    value={restaurant.description || ""}
+                    onChange={(event) =>
+                      update(index, "description", event.target.value)
+                    }
+                    placeholder="Una frase corta"
+                  />
+                </label>
+                <label>
+                  Lugar / identificador <span className="optional">(opcional)</span>
+                  <input
+                    maxLength={60}
+                    value={restaurant.place || ""}
+                    onChange={(event) =>
+                      update(index, "place", event.target.value)
+                    }
+                    placeholder="Ej. Local 12, Planta 2"
+                  />
+                </label>
+                <label>
+                  Enlace del menú (slug o URL)
+                  <input
+                    inputMode="url"
+                    value={restaurant.url || ""}
+                    onChange={(event) =>
+                      update(index, "url", event.target.value)
+                    }
+                    placeholder="milag-bar o https://…"
+                  />
+                </label>
+                <ImageUploadField
+                  api={api}
+                  csrf={csrf}
+                  kind="logo"
+                  label="Logo del local"
+                  value={restaurant.logo_url || ""}
+                  onChange={(value) => update(index, "logo_url", value)}
+                />
+                <label>
+                  Color de acento <span className="optional">(opcional)</span>
+                  <div className="mall-color-row">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-fA-F]{6}$/.test(restaurant.accent_color || "")
+                          ? restaurant.accent_color
+                          : "#19aaa6"
+                      }
+                      onChange={(event) =>
+                        update(index, "accent_color", event.target.value)
+                      }
+                    />
+                    <input
+                      maxLength={7}
+                      value={restaurant.accent_color || ""}
+                      onChange={(event) =>
+                        update(index, "accent_color", event.target.value)
+                      }
+                      placeholder="#19aaa6"
+                    />
+                  </div>
+                </label>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <button
+        type="button"
+        className="button secondary mall-restaurant-add"
+        onClick={() =>
+          onChange([
+            ...restaurants,
+            {
+              name: "",
+              description: "",
+              place: "",
+              url: "",
+              logo_url: "",
+              accent_color: "",
+            },
+          ])
+        }
+      >
+        <Plus size={15} /> Añadir local
+      </button>
+    </section>
   );
 }
 
