@@ -1932,8 +1932,8 @@
   border-radius: 12px; transition: transform .15s ease, box-shadow .15s ease;
 }
 .dp-mall-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
-.dp-mall-logo { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; flex-shrink: 0; display: grid; place-items: center; background: var(--mall-accent, var(--dp-accent, #19aaa6)); color: #fff; font-weight: 700; }
-.dp-mall-logo img { width: 100%; height: 100%; object-fit: cover; }
+.dp-mall-logo { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; flex-shrink: 0; display: grid; place-items: center; background: var(--mall-accent, var(--dp-accent, #19aaa6)); color: #fff; font-weight: 700; }
+.dp-mall-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dp-mall-monogram { font-size: 20px; }
 .dp-mall-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .dp-mall-copy strong { font-size: 14px; }

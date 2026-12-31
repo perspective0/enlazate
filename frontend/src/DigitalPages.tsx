@@ -34,6 +34,7 @@ import "./digitalpages.css";
 import "./digitalpagesmanagement.css";
 import "./digitalpageform.css";
 import TableManager from "./TableManager";
+import { cleanUrl } from "./cleanUrl";
 import { ALLERGENS, ITEM_TAGS, getMenuI18n, itemTagLabel } from "./menuExtras";
 
 type PageType =
@@ -731,7 +732,7 @@ async function uploadCroppedImage(
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.url)
       throw new Error(data.message || "No se pudo subir la imagen");
-    return String(data.url);
+    return cleanUrl(String(data.url));
   } finally {
     URL.revokeObjectURL(bitmapUrl);
   }
@@ -1016,8 +1017,8 @@ function CreateDigitalPage({
             subtitle: subtitle.trim(),
             page_type: type,
             content: nextContent,
-            logo_url: logoUrl.trim(),
-            cover_url: coverUrl.trim(),
+            logo_url: cleanUrl(logoUrl),
+            cover_url: cleanUrl(coverUrl),
             is_public: published ? 1 : 0,
           }),
         },
@@ -1029,8 +1030,8 @@ function CreateDigitalPage({
         page_type: type,
         title: title.trim(),
         subtitle: subtitle.trim() || null,
-        logo_url: logoUrl.trim() || null,
-        cover_url: coverUrl.trim() || null,
+        logo_url: cleanUrl(logoUrl) || null,
+        cover_url: cleanUrl(coverUrl) || null,
         content: nextContent,
         is_public: published ? 1 : 0,
         created_at: new Date().toISOString(),
@@ -1351,6 +1352,8 @@ function ManagePage({
     event.preventDefault();
     if (!page) return;
     const nextContent = normalizePageContent(page.page_type, content);
+    const nextLogo = cleanUrl(logoUrl);
+    const nextCover = cleanUrl(coverUrl);
     if (page.page_type === "mall") {
       const list = Array.isArray(nextContent.restaurants)
         ? nextContent.restaurants
@@ -1383,8 +1386,8 @@ function ManagePage({
           body: JSON.stringify({
             title: title.trim(),
             subtitle: subtitle.trim(),
-            logo_url: logoUrl.trim(),
-            cover_url: coverUrl.trim(),
+            logo_url: nextLogo,
+            cover_url: nextCover,
             content: nextContent,
             is_public: published ? 1 : 0,
           }),
@@ -1395,8 +1398,8 @@ function ManagePage({
         ...page,
         title: title.trim(),
         subtitle: subtitle.trim() || null,
-        logo_url: logoUrl.trim() || null,
-        cover_url: coverUrl.trim() || null,
+        logo_url: nextLogo || null,
+        cover_url: nextCover || null,
         content: nextContent,
         is_public: published ? 1 : 0,
       };
@@ -2581,8 +2584,8 @@ function normalizePageContent(type: PageType, content: PageContent): PageContent
         name: String(local.name || "").trim(),
         description: String(local.description || "").trim(),
         place: String(local.place || "").trim(),
-        url: String(local.url || "").trim(),
-        logo_url: String(local.logo_url || "").trim(),
+        url: cleanUrl(String(local.url || "")),
+        logo_url: cleanUrl(String(local.logo_url || "")),
         accent_color: String(local.accent_color || "").trim(),
       };
     }),
@@ -2746,7 +2749,13 @@ function MallRestaurantEditor({
                       }
                     >
                       {restaurant?.logo_url ? (
-                        <img src={restaurant.logo_url} alt="" />
+                        <img
+                          src={cleanUrl(restaurant.logo_url)}
+                          alt=""
+                          onError={(event) => {
+                            event.currentTarget.style.display = "none";
+                          }}
+                        />
                       ) : (
                         localInitials(name)
                       )}

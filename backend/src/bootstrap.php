@@ -202,6 +202,15 @@ function require_staff_page(array $admin, int $pageId): void {
 }
 function valid_destination(mixed $value): string { $url=trim((string)$value); if ($url==='' || strlen($url)>2048 || !filter_var($url,FILTER_VALIDATE_URL)) json_response(['message'=>'El destino no es una URL válida'],422); $scheme=strtolower((string)parse_url($url,PHP_URL_SCHEME)); if (!in_array($scheme,['http','https'],true)) json_response(['message'=>'Solo se permiten destinos HTTP o HTTPS'],422); if (preg_match('/[\x00-\x1F\x7F]/',$url) || preg_match('/^(javascript|data|vbscript):/i',$url)) json_response(['message'=>'Destino no permitido'],422); return $url; }
 function public_qr_url(string $publicId): string { $base=rtrim(getenv('QR_BASE_URL') ?: ((getenv('APP_URL') ?: 'http://localhost:8080').'/r'),'/'); return $base.'/'.$publicId; }
+// Limpia URLs guardadas: quita la doble barra tras el dominio y al inicio de rutas.
+function normalize_asset_urls(mixed $value): mixed {
+ if (is_array($value)) { foreach ($value as $key => $item) $value[$key] = normalize_asset_urls($item); return $value; }
+ if (!is_string($value)) return $value;
+ $text = trim($value);
+ if ($text === '') return $text;
+ if (str_starts_with($text, '//')) return str_starts_with($text, '//uploads/') ? substr($text, 1) : 'https:' . $text;
+ return (string)preg_replace('#^(https?://[^/]+)/{2,}#i', '$1/', $text);
+}
 function new_public_id(PDO $pdo): string { do { $id=strtoupper(substr(bin2hex(random_bytes(8)),0,12)); $q=$pdo->prepare('SELECT 1 FROM qr_codes WHERE public_id=?'); $q->execute([$id]); } while ($q->fetchColumn()); return $id; }
 function audit(int $adminId,string $action,string $entity,int $entityId,?array $metadata=null): void { $q=db()->prepare('INSERT INTO audit_logs (admin_id,action,entity_type,entity_id,metadata) VALUES (?,?,?,?,?)'); $q->execute([$adminId,$action,$entity,$entityId,$metadata ? json_encode($metadata,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES) : null]); }
 function qr_type(string $type): string { $allowed=['url','menu','reviews','whatsapp','wifi','maps','contact','nfc']; if (!in_array($type,$allowed,true)) json_response(['message'=>'Tipo de QR inválido'],422); return $type; }

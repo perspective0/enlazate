@@ -20,6 +20,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { BrandMark, linkBrand } from "./brandMark";
+import { cleanUrl } from "./cleanUrl";
 import "./digitalpage.css";
 import "./linktree.css";
 import {
@@ -608,7 +609,11 @@ export default function DigitalPage({
       >
         <div className="dp-hero">
           {page.cover_url && (
-            <img className="dp-hero-media" src={page.cover_url} alt="" />
+            <img
+              className="dp-hero-media"
+              src={cleanUrl(page.cover_url)}
+              alt=""
+            />
           )}
           <span className="dp-hero-glow" aria-hidden="true" />
           <div className="dp-hero-inner">
@@ -626,7 +631,7 @@ export default function DigitalPage({
               {page.logo_url ? (
                 <img
                   className={`dp-logo${content.logo_style === "circle" ? " is-circle" : ""}`}
-                  src={page.logo_url}
+                  src={cleanUrl(page.logo_url)}
                   alt=""
                 />
               ) : (
@@ -664,9 +669,14 @@ export default function DigitalPage({
                     lang === "en" && restaurant.name_en
                       ? restaurant.name_en
                       : restaurant.name || "";
-                  const rawLink = String(
-                    restaurant.url || restaurant.page_slug || restaurant.link || "",
-                  ).trim();
+                  const rawLink = cleanUrl(
+                    String(
+                      restaurant.url ||
+                        restaurant.page_slug ||
+                        restaurant.link ||
+                        "",
+                    ),
+                  );
                   const href =
                     rawLink === ""
                       ? "#"
@@ -694,12 +704,17 @@ export default function DigitalPage({
                       }
                     >
                       <span className="dp-mall-logo">
-                        {restaurant.logo_url ? (
-                          <img src={restaurant.logo_url} alt="" />
-                        ) : (
-                          <span className="dp-mall-monogram">
-                            {initials(String(name || "?"))}
-                          </span>
+                        <span className="dp-mall-monogram">
+                          {initials(String(name || "?"))}
+                        </span>
+                        {restaurant.logo_url && (
+                          <img
+                            src={cleanUrl(restaurant.logo_url)}
+                            alt=""
+                            onError={(event) => {
+                              event.currentTarget.style.display = "none";
+                            }}
+                          />
                         )}
                       </span>
                       <span className="dp-mall-copy">

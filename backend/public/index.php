@@ -80,6 +80,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
    $d=body();$title=trim((string)($d['title']??''));$type=(string)($d['page_type']??'menu');
    if($title===''||!in_array($type,['menu','wifi','contact','reviews','maps','whatsapp','linktree','mall'],true))json_response(['message'=>'Título o tipo de página inválido'],422);
    $content=is_array($d['content']??null)?$d['content']:[];
+   $content=normalize_asset_urls($content);
    if(isset($content['url'])&&$content['url']!==''&&(!filter_var($content['url'],FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($content['url'],PHP_URL_SCHEME)),['http','https'],true)))json_response(['message'=>'El enlace debe comenzar con http:// o https://'],422);
    if($type==='wifi'&&trim((string)($content['network']??''))==='')json_response(['message'=>'El nombre de la red Wi-Fi es obligatorio'],422);
    if($type==='contact'&&trim((string)($content['phone']??''))===''&&trim((string)($content['email']??''))==='')json_response(['message'=>'Indica al menos un teléfono o correo electrónico'],422);
@@ -90,7 +91,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
    $publicValue=$d['is_public']??1;if(!in_array($publicValue,[0,1,'0','1',false,true],true))json_response(['message'=>'El estado de publicación no es válido'],422);$public=in_array($publicValue,[1,'1',true],true)?1:0;
    $slug=preg_replace('/[^a-z0-9]+/','-',strtolower(iconv('UTF-8','ASCII//TRANSLIT',$title))).'-'.strtolower(substr(bin2hex(random_bytes(3)),0,5));
    $s=db()->prepare('INSERT INTO digital_pages (customer_id,qr_code_id,slug,page_type,title,subtitle,logo_url,cover_url,content,is_public) VALUES (?,?,?,?,?,?,?,?,?,?)');
-   $s->execute([isset($d['customer_id'])?(int)$d['customer_id']:null,isset($d['qr_code_id'])?(int)$d['qr_code_id']:null,$slug,$type,$title,trim((string)($d['subtitle']??'')),trim((string)($d['logo_url']??''))?:null,trim((string)($d['cover_url']??''))?:null,json_encode($content,JSON_UNESCAPED_UNICODE),$public]);
+   $s->execute([isset($d['customer_id'])?(int)$d['customer_id']:null,isset($d['qr_code_id'])?(int)$d['qr_code_id']:null,$slug,$type,$title,trim((string)($d['subtitle']??'')),normalize_asset_urls(trim((string)($d['logo_url']??'')))?:null,normalize_asset_urls(trim((string)($d['cover_url']??'')))?:null,json_encode($content,JSON_UNESCAPED_UNICODE),$public]);
    $id=(int)db()->lastInsertId();audit($admin['id'],'created','digital_page',$id,['slug'=>$slug,'is_public'=>$public]);
    json_response(['id'=>$id,'slug'=>$slug,'url'=>'/p/'.$slug],201);
   }
@@ -116,7 +117,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
     json_response(['item'=>$page]);
    }
    if($method==='PATCH'){
-    $d=body();$title=trim((string)($d['title']??$page['title']));$subtitle=trim((string)($d['subtitle']??$page['subtitle']??''));$content=is_array($d['content']??null)?$d['content']:($page['content']?json_decode($page['content'],true):[]);
+    $d=body();$title=trim((string)($d['title']??$page['title']));$subtitle=trim((string)($d['subtitle']??$page['subtitle']??''));$content=is_array($d['content']??null)?$d['content']:($page['content']?json_decode($page['content'],true):[]);$content=normalize_asset_urls($content);
     $oldContent=$page['content']?json_decode($page['content'],true):[];
     if(is_array($oldContent['menu_i18n']??null)||is_array($content['menu_i18n']??null)){$content['menu_i18n']=array_replace_recursive(is_array($oldContent['menu_i18n']??null)?$oldContent['menu_i18n']:[],is_array($content['menu_i18n']??null)?$content['menu_i18n']:[]);}
     if($title===''||mb_strlen($title)>190||mb_strlen($subtitle)>255)json_response(['message'=>'El título es obligatorio y el subtítulo no puede superar 255 caracteres'],422);
@@ -125,7 +126,7 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
     if($page['page_type']==='contact'&&trim((string)($content['phone']??''))===''&&trim((string)($content['email']??''))==='')json_response(['message'=>'Indica al menos un teléfono o correo electrónico'],422);
     if($page['page_type']==='contact'&&!empty($content['email'])&&!filter_var($content['email'],FILTER_VALIDATE_EMAIL))json_response(['message'=>'El correo electrónico no es válido'],422);
     if(in_array($page['page_type'],['reviews','maps','whatsapp'],true)&&empty($content['url']))json_response(['message'=>'El enlace de esta experiencia es obligatorio'],422);
-    $logo=trim((string)($d['logo_url']??$page['logo_url']??''));$cover=trim((string)($d['cover_url']??$page['cover_url']??''));
+    $logo=normalize_asset_urls(trim((string)($d['logo_url']??$page['logo_url']??'')));$cover=normalize_asset_urls(trim((string)($d['cover_url']??$page['cover_url']??'')));
     foreach([$logo,$cover] as $imageUrl)if($imageUrl!==''&&!$validImagePath($imageUrl))json_response(['message'=>'Las imágenes deben usar una URL HTTP(S) o una ruta que empiece por / (máx. 500 caracteres)'],422);
     if(isset($content['accent_color'])&&!preg_match('/^#[0-9a-fA-F]{6}$/',(string)$content['accent_color']))$content['accent_color']='';
     $publicValue=$d['is_public']??$page['is_public'];if(!in_array($publicValue,[0,1,'0','1',false,true],true))json_response(['message'=>'El estado de publicación no es válido'],422);$public=in_array($publicValue,[1,'1',true],true)?1:0;
@@ -224,7 +225,7 @@ $storagePath = $dir . '/' . $storage;
     if(!move_uploaded_file($file['tmp_name'],$storagePath)){
         json_response(['message'=>'No se pudo guardar la imagen'],500);
     }
-    $url=(getenv('APP_URL')?:('https://'.$_SERVER['HTTP_HOST'])).'/uploads/'.$storage;
+    $url=rtrim((string)(getenv('APP_URL')?:('https://'.$_SERVER['HTTP_HOST'])),'/').'/uploads/'.$storage;
     json_response(['url'=>$url,'message'=>'Imagen subida correctamente'],201);
 }
 if(preg_match('#^/api/admin/design-versions/(\d+)/svg$#',$path,$m)&&$method==='GET'){ $admin=require_admin();$s=db()->prepare('SELECT * FROM design_versions WHERE id=?');$s->execute([(int)$m[1]]);$d=$s->fetch();if(!$d)json_response(['message'=>'Diseño no encontrado'],404);$elements=json_decode($d['definition'],true)['elements']??[];$svg='<svg xmlns="http://www.w3.org/2000/svg" width="'.$d['width_mm'].'mm" height="'.$d['height_mm'].'mm" viewBox="0 0 '.$d['width_mm'].' '.$d['height_mm'].'"><rect width="100%" height="100%" fill="white"/>';foreach($elements as $el){$x=(float)($el['x']??0)*$d['width_mm']/100;$y=(float)($el['y']??0)*$d['height_mm']/100;$w=(float)($el['width']??30)*$d['width_mm']/100;$h=(float)($el['height']??12)*$d['height_mm']/100;$text=htmlspecialchars((string)($el['text']??''),ENT_XML1);if(($el['type']??'')==='qr')$svg.='<rect x="'.$x.'" y="'.$y.'" width="'.$w.'" height="'.$h.'" fill="#101820"/><text x="'.($x+$w/2).'" y="'.($y+$h/2).'" fill="white" text-anchor="middle" font-size="5">QR</text>';else $svg.='<text x="'.$x.'" y="'.($y+$h/2).'" fill="#101820" font-family="Arial" font-size="6">'.$text.'</text>';} $svg.='</svg>';header('Content-Type:image/svg+xml');header('Content-Disposition:attachment; filename="design-'.$d['id'].'-'.$d['version_no'].'.svg"');echo $svg;exit;}
