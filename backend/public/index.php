@@ -239,10 +239,8 @@ if($path==='/api/upload-image' && $method==='POST'){
     $baseName=$baseName===''?'imagen':$baseName;
     $ext=strtolower((string)pathinfo($name,PATHINFO_EXTENSION));
     $storage=bin2hex(random_bytes(16)).'-'.$baseName.($ext!==''?'.'.$ext:'');
-    $dir = __DIR__.'/../uploads';
-if (!is_dir($dir)) { mkdir($dir, 0755, true); }
-$storagePath = $dir . '/' . $storage;
-    if(!move_uploaded_file($file['tmp_name'],$storagePath)){
+    $binary = @file_get_contents($file['tmp_name']);
+    if(!is_string($binary) || $binary === '' || !upload_save($storage, $binary, $mime)){
         json_response(['message'=>'No se pudo guardar la imagen'],500);
     }
     $url=rtrim((string)(getenv('APP_URL')?:('https://'.$_SERVER['HTTP_HOST'])),'/').'/uploads/'.$storage;

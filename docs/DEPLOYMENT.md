@@ -5,7 +5,7 @@
 3. Configurar `api.enlazate.com.do` hacia `backend/public` mediante PHP-FPM.
 4. Ejecutar `composer install --no-dev --optimize-autoloader` en `backend`.
 5. Crear `.env` fuera de Git con credenciales de base de datos y dominios reales.
-6. Ejecutar las migraciones SQL en orden, de `001_initial.sql` a `012_sessions.sql`. En una base nueva:
+6. Ejecutar las migraciones SQL en orden, de `001_initial.sql` a `016_upload_files.sql`. En una base nueva:
    ```bash
    for f in database/migrations/*.sql; do mysql -u root -p enlazate < "$f"; done
    ```
@@ -49,7 +49,7 @@ Render aloja solo el backend, con Docker: la API PHP, los enlaces cortos `/r/` y
 Límites del plan Free de Render:
 
 - El servicio se apaga tras 15 minutos sin tráfico y tarda cerca de un minuto en despertar.
-- El disco es temporal: las imágenes subidas a `/uploads` se pierden en cada reinicio o despliegue. Las URLs externas o de terceros no se pierden.
+- El disco es temporal. Las imágenes públicas de `/uploads` se guardan también en la tabla `upload_files` de TiDB y el contenedor las restaura al arrancar con `backend/bin/uploads-sync.php`. Los archivos privados de `storage/uploads` (sección Archivos del admin) siguen en el disco temporal. Las URLs externas o de terceros no se pierden.
 - 750 horas de instancia al mes por cuenta.
 - TiDB Cloud Starter gratis da 5 GiB de almacenamiento y 50 millones de unidades de petición al mes.
 

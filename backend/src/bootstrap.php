@@ -202,6 +202,68 @@ function require_staff_page(array $admin, int $pageId): void {
 }
 function valid_destination(mixed $value): string { $url=trim((string)$value); if ($url==='' || strlen($url)>2048 || !filter_var($url,FILTER_VALIDATE_URL)) json_response(['message'=>'El destino no es una URL válida'],422); $scheme=strtolower((string)parse_url($url,PHP_URL_SCHEME)); if (!in_array($scheme,['http','https'],true)) json_response(['message'=>'Solo se permiten destinos HTTP o HTTPS'],422); if (preg_match('/[\x00-\x1F\x7F]/',$url) || preg_match('/^(javascript|data|vbscript):/i',$url)) json_response(['message'=>'Destino no permitido'],422); return $url; }
 function public_qr_url(string $publicId): string { $base=rtrim(getenv('QR_BASE_URL') ?: ((getenv('APP_URL') ?: 'http://localhost:8080').'/r'),'/'); return $base.'/'.$publicId; }
+// Directorio local de las imágenes públicas (/uploads). En Render es un disco
+// temporal, así que cada imagen se guarda también en la tabla upload_files.
+function uploads_dir(): string {
+ $dir = dirname(__DIR__) . '/uploads';
+ if (!is_dir($dir)) @mkdir($dir, 0755, true);
+ return $dir;
+}
+// Guarda una imagen en disco y en la base de datos. Devuelve true solo si
+// ambas copias quedaron escritas.
+function upload_save(string $storage, string $binary, string $mime): bool {
+ $written = @file_put_contents(uploads_dir() . '/' . $storage, $binary) !== false;
+ $stored = false;
+ try {
+  $q = db()->prepare('INSERT INTO upload_files (name, mime_type, size_bytes, data) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE mime_type=VALUES(mime_type), size_bytes=VALUES(size_bytes), data=VALUES(data)');
+  $q->bindValue(1, $storage);
+  $q->bindValue(2, $mime);
+  $q->bindValue(3, strlen($binary), PDO::PARAM_INT);
+  $q->bindValue(4, $binary, PDO::PARAM_LOB);
+  $q->execute();
+  $stored = true;
+ } catch (Throwable $e) {
+  error_log('enlazate upload store: ' . $e->getMessage());
+ }
+ return $written && $stored;
+}
+// Copia a la base las imágenes que solo están en disco y devuelve a disco las
+// que falten. Se ejecuta al arrancar el contenedor.
+function uploads_sync_with_db(): array {
+ $dir = uploads_dir();
+ $known = [];
+ foreach (db()->query('SELECT name FROM upload_files')->fetchAll(PDO::FETCH_COLUMN) as $name) $known[(string)$name] = true;
+ $uploaded = 0;
+ foreach (glob($dir . '/*') ?: [] as $path) {
+  if (!is_file($path)) continue;
+  $name = basename($path);
+  if (isset($known[$name]) || !preg_match('/^[A-Za-z0-9._-]{1,190}$/', $name)) continue;
+  $binary = @file_get_contents($path);
+  if (!is_string($binary) || $binary === '' || strlen($binary) > 5242880) continue;
+  $mime = (string)(new finfo(FILEINFO_MIME_TYPE))->buffer($binary);
+  if (!str_starts_with($mime, 'image/')) continue;
+  $q = db()->prepare('INSERT IGNORE INTO upload_files (name, mime_type, size_bytes, data) VALUES (?,?,?,?)');
+  $q->bindValue(1, $name);
+  $q->bindValue(2, $mime);
+  $q->bindValue(3, strlen($binary), PDO::PARAM_INT);
+  $q->bindValue(4, $binary, PDO::PARAM_LOB);
+  $q->execute();
+  if ($q->rowCount() > 0) $uploaded++;
+ }
+ $restored = 0;
+ foreach (db()->query('SELECT name FROM upload_files')->fetchAll(PDO::FETCH_COLUMN) as $name) {
+  $safe = basename((string)$name);
+  $path = $dir . '/' . $safe;
+  if ($safe === '' || is_file($path)) continue;
+  $q = db()->prepare('SELECT data FROM upload_files WHERE name=?');
+  $q->bindValue(1, $name);
+  $q->execute();
+  $binary = $q->fetchColumn();
+  $q->closeCursor();
+  if (is_string($binary) && $binary !== '' && @file_put_contents($path, $binary) !== false) $restored++;
+ }
+ return ['uploaded' => $uploaded, 'restored' => $restored];
+}
 // Copia una imagen externa al servidor y devuelve su ruta local (/uploads/...).
 // Devuelve null si la descarga o el tipo de archivo fallan.
 function copy_remote_image_to_uploads(string $url): ?string {
@@ -242,10 +304,8 @@ function copy_remote_image_to_uploads(string $url): ?string {
  $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($binary);
  $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'image/avif' => 'avif'];
  if (!isset($extensions[$mime])) return null;
- $dir = dirname(__DIR__) . '/uploads';
- if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) return null;
  $storage = bin2hex(random_bytes(16)) . '-logo.' . $extensions[$mime];
- if (@file_put_contents($dir . '/' . $storage, $binary) === false) return null;
+ if (!upload_save($storage, $binary, $mime)) return null;
  return '/uploads/' . $storage;
 }
 // Limpia URLs guardadas: quita la doble barra tras el dominio y al inicio de rutas.
