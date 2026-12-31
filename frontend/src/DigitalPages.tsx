@@ -23,6 +23,7 @@ import {
   EyeOff,
   ArrowUp,
   ArrowDown,
+  ChevronDown,
   Building2,
   BarChart3,
   MousePointerClick,
@@ -576,7 +577,10 @@ export default function DigitalPages({
                       {Array.isArray(content.restaurants)
                         ? content.restaurants.length
                         : 0}{" "}
-                      locales configurados
+                      {Array.isArray(content.restaurants) &&
+                      content.restaurants.length === 1
+                        ? "local configurado"
+                        : "locales configurados"}
                     </p>
                   )}
                   <div className="digital-page-card-link">
@@ -643,6 +647,7 @@ export default function DigitalPages({
           api={api}
           csrf={csrf}
           pageId={manageId}
+          pages={items}
           onClose={() => setManageId(null)}
           onUpdated={(updated) => {
             setItems((current) =>
@@ -1275,6 +1280,7 @@ function ManagePage({
   api,
   csrf,
   pageId,
+  pages = [],
   onClose,
   onUpdated,
   onDeleted,
@@ -1282,11 +1288,16 @@ function ManagePage({
   api: string;
   csrf?: string;
   pageId: number;
+  pages?: DigitalPageRecord[];
   onClose: () => void;
   onUpdated: (page: DigitalPageRecord) => void;
   onDeleted: (page: DigitalPageRecord) => void;
 }) {
   const [page, setPage] = useState<DigitalPageRecord | null>(null);
+  const [mallFocus, setMallFocus] = useState<{
+    index: number;
+    nonce: number;
+  } | null>(null);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
@@ -1339,6 +1350,27 @@ function ManagePage({
   const savePage = async (event: FormEvent) => {
     event.preventDefault();
     if (!page) return;
+    const nextContent = normalizePageContent(page.page_type, content);
+    if (page.page_type === "mall") {
+      const list = Array.isArray(nextContent.restaurants)
+        ? nextContent.restaurants
+        : [];
+      for (let index = 0; index < list.length; index++) {
+        const local = list[index] || {};
+        if (!local.name) {
+          setMallFocus({ index, nonce: Date.now() });
+          setError(`Escribe el nombre del local ${index + 1}.`);
+          return;
+        }
+        if (!local.url) {
+          setMallFocus({ index, nonce: Date.now() });
+          setError(
+            `Agrega el enlace del menú para “${local.name}” (local ${index + 1}).`,
+          );
+          return;
+        }
+      }
+    }
     setSaving(true);
     setError("");
     setNotice("");
@@ -1353,7 +1385,7 @@ function ManagePage({
             subtitle: subtitle.trim(),
             logo_url: logoUrl.trim(),
             cover_url: coverUrl.trim(),
-            content,
+            content: nextContent,
             is_public: published ? 1 : 0,
           }),
         },
@@ -1365,9 +1397,10 @@ function ManagePage({
         subtitle: subtitle.trim() || null,
         logo_url: logoUrl.trim() || null,
         cover_url: coverUrl.trim() || null,
-        content,
+        content: nextContent,
         is_public: published ? 1 : 0,
       };
+      setContent(nextContent);
       setPage(updated);
       onUpdated(updated);
       setNotice("Cambios de la página guardados.");
@@ -1735,6 +1768,8 @@ function ManagePage({
                   onChange={setPageRestaurants}
                   api={api}
                   csrf={csrf}
+                  pages={pages}
+                  focus={mallFocus}
                 />
               )}
               <div className="digital-publish-control">
@@ -2522,17 +2557,65 @@ function ContentFields({
   );
 }
 
+function localInitials(value: string) {
+  const text = value.trim();
+  if (!text) return "?";
+  return (
+    text
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word[0] || "")
+      .join("") || "?"
+  ).toUpperCase();
+}
+
+function normalizePageContent(type: PageType, content: PageContent): PageContent {
+  if (type !== "mall") return content;
+  const list = Array.isArray(content.restaurants) ? content.restaurants : [];
+  return {
+    ...content,
+    restaurants: list.map((item: any) => {
+      const local = item && typeof item === "object" ? item : {};
+      return {
+        ...local,
+        name: String(local.name || "").trim(),
+        description: String(local.description || "").trim(),
+        place: String(local.place || "").trim(),
+        url: String(local.url || "").trim(),
+        logo_url: String(local.logo_url || "").trim(),
+        accent_color: String(local.accent_color || "").trim(),
+      };
+    }),
+  };
+}
+
 function MallRestaurantEditor({
   restaurants,
   onChange,
   api,
   csrf,
+  pages = [],
+  focus,
 }: {
   restaurants: any[];
   onChange: (next: any[]) => void;
   api: string;
   csrf?: string;
+  pages?: DigitalPageRecord[];
+  focus?: { index: number; nonce: number } | null;
 }) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const focusNonce = focus?.nonce;
+  useEffect(() => {
+    if (!focus || focusNonce === undefined) return;
+    setOpenIndex(focus.index);
+    window.setTimeout(() => {
+      document
+        .getElementById(`mall-local-${focus.index}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 60);
+  }, [focusNonce]);
+  const linkablePages = pages.filter((page) => page.page_type !== "mall");
   const update = (index: number, key: string, value: any) =>
     onChange(
       restaurants.map((restaurant, position) =>
@@ -2545,19 +2628,76 @@ function MallRestaurantEditor({
     const next = [...restaurants];
     [next[index], next[target]] = [next[target], next[index]];
     onChange(next);
+    setOpenIndex((current) => {
+      if (current === index) return target;
+      if (current === target) return index;
+      return current;
+    });
   };
+  const duplicate = (index: number) => {
+    const source = restaurants[index] || {};
+    const next = [...restaurants];
+    next.splice(index + 1, 0, {
+      ...source,
+      name: source.name ? `${source.name} (copia)` : "",
+    });
+    onChange(next);
+    setOpenIndex(index + 1);
+  };
+  const remove = (index: number) => {
+    const local = restaurants[index] || {};
+    if (
+      String(local.name || "").trim() &&
+      !window.confirm(`¿Quitar “${local.name}” del directorio?`)
+    )
+      return;
+    onChange(restaurants.filter((_, position) => position !== index));
+    setOpenIndex((current) => {
+      if (current === null || current === index) return null;
+      return current > index ? current - 1 : current;
+    });
+  };
+  const add = () => {
+    onChange([
+      ...restaurants,
+      {
+        name: "",
+        description: "",
+        place: "",
+        url: "",
+        logo_url: "",
+        accent_color: "",
+      },
+    ]);
+    setOpenIndex(restaurants.length);
+  };
+  const pending = restaurants.filter(
+    (restaurant) =>
+      !String(restaurant?.name || "").trim() ||
+      !String(restaurant?.url || "").trim(),
+  ).length;
   return (
-    <section className="mall-restaurant-editor">
+    <section className="mall-restaurant-editor" id="mall-restaurant-editor">
       <div className="digital-builder-heading">
         <div>
           <p className="eyebrow">DIRECTORIO DE LOCALES</p>
           <h3>Locales</h3>
-          <p>El orden de esta lista es el que verán tus clientes.</p>
+          <p>
+            Toca un local para editarlo. El orden de la lista es el que verán
+            tus clientes.
+          </p>
         </div>
         <span className="digital-builder-count">
           {restaurants.length} {restaurants.length === 1 ? "local" : "locales"}
         </span>
       </div>
+      {pending > 0 && (
+        <p className="mall-local-warning">
+          {pending === 1
+            ? "1 local tiene datos pendientes (nombre o enlace)."
+            : `${pending} locales tienen datos pendientes (nombre o enlace).`}
+        </p>
+      )}
       {restaurants.length === 0 ? (
         <div className="digital-builder-empty">
           <Building2 size={21} />
@@ -2565,144 +2705,241 @@ function MallRestaurantEditor({
           <span>Agrega tu primer local con su nombre, logo y color.</span>
         </div>
       ) : (
-        <ol className="mall-restaurant-list">
-          {restaurants.map((restaurant, index) => (
-            <li key={`mall-${index}`}>
-              <div className="mall-restaurant-head">
-                <span className="mall-restaurant-order">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <div className="mall-restaurant-actions">
+        <ol className="mall-local-list">
+          {restaurants.map((restaurant, index) => {
+            const name = String(restaurant?.name || "").trim();
+            const url = String(restaurant?.url || "").trim();
+            const accent = /^#[0-9a-fA-F]{6}$/.test(
+              restaurant?.accent_color || "",
+            )
+              ? restaurant.accent_color
+              : "";
+            const open = openIndex === index;
+            const needs = !name || !url;
+            const linkLabel = url
+              ? /^https?:\/\//i.test(url)
+                ? "Enlace externo"
+                : `Página /p/${url.replace(/^\/+/, "")}`
+              : "Sin enlace";
+            return (
+              <li
+                key={`mall-local-${index}`}
+                id={`mall-local-${index}`}
+                className={`mall-local ${open ? "open" : ""}${needs ? " needs" : ""}`}
+              >
+                <div className="mall-local-summary">
                   <button
                     type="button"
-                    aria-label={`Subir local ${index + 1}`}
-                    disabled={index === 0}
-                    onClick={() => move(index, -1)}
+                    className="mall-local-toggle"
+                    aria-expanded={open}
+                    onClick={() => setOpenIndex(open ? null : index)}
                   >
-                    <ArrowUp size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Bajar local ${index + 1}`}
-                    disabled={index === restaurants.length - 1}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ArrowDown size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="digital-icon-danger"
-                    aria-label={`Eliminar local ${index + 1}`}
-                    onClick={() =>
-                      onChange(
-                        restaurants.filter(
-                          (_, position) => position !== index,
-                        ),
-                      )
-                    }
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-              <div className="mall-restaurant-fields">
-                <label>
-                  Nombre del local
-                  <input
-                    maxLength={80}
-                    value={restaurant.name || ""}
-                    onChange={(event) =>
-                      update(index, "name", event.target.value)
-                    }
-                    placeholder="Ej. Café La Esquina"
-                  />
-                </label>
-                <label>
-                  Descripción <span className="optional">(opcional)</span>
-                  <input
-                    maxLength={120}
-                    value={restaurant.description || ""}
-                    onChange={(event) =>
-                      update(index, "description", event.target.value)
-                    }
-                    placeholder="Una frase corta"
-                  />
-                </label>
-                <label>
-                  Lugar / identificador <span className="optional">(opcional)</span>
-                  <input
-                    maxLength={60}
-                    value={restaurant.place || ""}
-                    onChange={(event) =>
-                      update(index, "place", event.target.value)
-                    }
-                    placeholder="Ej. Local 12, Planta 2"
-                  />
-                </label>
-                <label>
-                  Enlace del menú (slug o URL)
-                  <input
-                    inputMode="url"
-                    value={restaurant.url || ""}
-                    onChange={(event) =>
-                      update(index, "url", event.target.value)
-                    }
-                    placeholder="milag-bar o https://…"
-                  />
-                </label>
-                <ImageUploadField
-                  api={api}
-                  csrf={csrf}
-                  kind="logo"
-                  label="Logo del local"
-                  value={restaurant.logo_url || ""}
-                  onChange={(value) => update(index, "logo_url", value)}
-                />
-                <label>
-                  Color de acento <span className="optional">(opcional)</span>
-                  <div className="mall-color-row">
-                    <input
-                      type="color"
-                      value={
-                        /^#[0-9a-fA-F]{6}$/.test(restaurant.accent_color || "")
-                          ? restaurant.accent_color
-                          : "#19aaa6"
+                    <span className="mall-local-order">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span
+                      className="mall-local-mark"
+                      style={
+                        accent
+                          ? ({ "--local-accent": accent } as any)
+                          : undefined
                       }
-                      onChange={(event) =>
-                        update(index, "accent_color", event.target.value)
-                      }
-                    />
-                    <input
-                      maxLength={7}
-                      value={restaurant.accent_color || ""}
-                      onChange={(event) =>
-                        update(index, "accent_color", event.target.value)
-                      }
-                      placeholder="#19aaa6"
-                    />
+                    >
+                      {restaurant?.logo_url ? (
+                        <img src={restaurant.logo_url} alt="" />
+                      ) : (
+                        localInitials(name)
+                      )}
+                    </span>
+                    <span className="mall-local-info">
+                      <strong>{name || "Local sin nombre"}</strong>
+                      <small>
+                        {[restaurant?.place, linkLabel]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    </span>
+                    {needs && <span className="mall-local-flag">Pendiente</span>}
+                    <ChevronDown size={15} className="mall-local-chevron" />
+                  </button>
+                  <div className="mall-local-actions">
+                    <button
+                      type="button"
+                      aria-label={`Subir local ${index + 1}`}
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      <ArrowUp size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Bajar local ${index + 1}`}
+                      disabled={index === restaurants.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      <ArrowDown size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Duplicar local ${index + 1}`}
+                      title="Duplicar"
+                      onClick={() => duplicate(index)}
+                    >
+                      <Copy size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="digital-icon-danger"
+                      aria-label={`Eliminar local ${index + 1}`}
+                      onClick={() => remove(index)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
-                </label>
-              </div>
-            </li>
-          ))}
+                </div>
+                {open && (
+                  <div className="mall-local-fields">
+                    <label>
+                      Nombre del local
+                      <input
+                        maxLength={80}
+                        value={restaurant.name || ""}
+                        onChange={(event) =>
+                          update(index, "name", event.target.value)
+                        }
+                        placeholder="Ej. Café La Esquina"
+                      />
+                    </label>
+                    <label>
+                      Lugar / identificador{" "}
+                      <span className="optional">(opcional)</span>
+                      <input
+                        maxLength={60}
+                        value={restaurant.place || ""}
+                        onChange={(event) =>
+                          update(index, "place", event.target.value)
+                        }
+                        placeholder="Ej. Local 12, Planta 2"
+                      />
+                    </label>
+                    <label className="mall-local-wide">
+                      Descripción <span className="optional">(opcional)</span>
+                      <input
+                        maxLength={120}
+                        value={restaurant.description || ""}
+                        onChange={(event) =>
+                          update(index, "description", event.target.value)
+                        }
+                        placeholder="Una frase corta"
+                      />
+                    </label>
+                    <div className="mall-local-wide mall-local-link">
+                      <label>
+                        Enlace del menú (slug o URL)
+                        <input
+                          inputMode="url"
+                          value={restaurant.url || ""}
+                          onChange={(event) =>
+                            update(index, "url", event.target.value)
+                          }
+                          placeholder="milag-bar o https://…"
+                        />
+                      </label>
+                      <label>
+                        O elige una página existente
+                        <select
+                          aria-label={`Elegir página para el local ${index + 1}`}
+                          value={
+                            linkablePages.some((page) => page.slug === url)
+                              ? url
+                              : ""
+                          }
+                          onChange={(event) => {
+                            if (event.target.value)
+                              update(index, "url", event.target.value);
+                          }}
+                        >
+                          <option value="">Elegir página…</option>
+                          {linkablePages.map((page) => (
+                            <option key={page.id} value={page.slug}>
+                              {page.title} — /p/{page.slug}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="mall-local-wide">
+                      <ImageUploadField
+                        api={api}
+                        csrf={csrf}
+                        kind="logo"
+                        label="Logo del local"
+                        value={restaurant.logo_url || ""}
+                        onChange={(value) => update(index, "logo_url", value)}
+                      />
+                    </div>
+                    <label className="mall-local-wide">
+                      Color de acento{" "}
+                      <span className="optional">(opcional)</span>
+                      <div className="mall-color-row">
+                        <input
+                          type="color"
+                          value={
+                            /^#[0-9a-fA-F]{6}$/.test(
+                              restaurant.accent_color || "",
+                            )
+                              ? restaurant.accent_color
+                              : "#19aaa6"
+                          }
+                          onChange={(event) =>
+                            update(index, "accent_color", event.target.value)
+                          }
+                        />
+                        <input
+                          maxLength={7}
+                          value={restaurant.accent_color || ""}
+                          onChange={(event) =>
+                            update(index, "accent_color", event.target.value)
+                          }
+                          placeholder="#19aaa6"
+                        />
+                        <div
+                          className="mall-local-swatches"
+                          role="group"
+                          aria-label="Colores sugeridos"
+                        >
+                          {ACCENT_PRESETS.map((preset) => (
+                            <button
+                              type="button"
+                              key={preset.value}
+                              title={preset.label}
+                              aria-label={preset.label}
+                              className={
+                                (restaurant.accent_color || "").toLowerCase() ===
+                                preset.value
+                                  ? "selected"
+                                  : ""
+                              }
+                              style={{ background: preset.value }}
+                              onClick={() =>
+                                update(index, "accent_color", preset.value)
+                              }
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ol>
       )}
       <button
         type="button"
         className="button secondary mall-restaurant-add"
-        onClick={() =>
-          onChange([
-            ...restaurants,
-            {
-              name: "",
-              description: "",
-              place: "",
-              url: "",
-              logo_url: "",
-              accent_color: "",
-            },
-          ])
-        }
+        onClick={add}
       >
         <Plus size={15} /> Añadir local
       </button>

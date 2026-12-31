@@ -94,3 +94,45 @@
 .digital-allergens-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px 10px}
 .digital-allergens-grid label{display:flex;align-items:center;gap:6px;font-size:12px;color:#33485a;cursor:pointer}
 .digital-allergens-grid input{width:15px;height:15px;margin:0}
+
+/* ---------- Editor de locales (directorio) ---------- */
+.mall-restaurant-editor{padding:18px 0 4px;margin-top:14px;border-top:1px solid #edf0f2}
+.mall-restaurant-editor .digital-builder-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}
+.mall-restaurant-editor .digital-builder-heading p{margin:3px 0 0;color:#7c8b96;font-size:10.5px;line-height:1.5}
+.mall-local-warning{margin:10px 0 0;padding:8px 10px;border-radius:6px;background:#fff7e8;color:#806535;font-size:10.5px;line-height:1.45}
+.mall-local-list{display:flex;flex-direction:column;gap:9px;margin:12px 0 0;padding:0;list-style:none}
+.mall-local{border:1px solid #e4e9ed;border-radius:8px;background:#fbfcfd;overflow:hidden}
+.mall-local.open{border-color:#b9dcd9;background:#fff;box-shadow:0 4px 14px rgba(12,35,63,.06)}
+.mall-local-summary{display:flex;align-items:center;gap:8px;padding:9px 10px}
+.mall-local-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.mall-local-order{flex-shrink:0;display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#eef6f6;color:#0f8a86;font:800 10px/1 Montserrat,sans-serif}
+.mall-local-mark{flex-shrink:0;display:grid;place-items:center;width:38px;height:38px;border-radius:9px;overflow:hidden;background:var(--local-accent,#19aaa6);color:#fff;font:800 13px/1 Montserrat,sans-serif}
+.mall-local-mark img{width:100%;height:100%;object-fit:cover}
+.mall-local-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mall-local-info strong{font-size:12px;color:#25313a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mall-local-info small{font-size:10px;color:#7c8b96;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mall-local-flag{flex-shrink:0;padding:3px 8px;border-radius:999px;background:#fdf2f1;color:#a1372f;font-size:8.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+.mall-local-chevron{flex-shrink:0;color:#8b99a4;transition:transform .18s}
+.mall-local.open .mall-local-chevron{transform:rotate(180deg)}
+.mall-local-actions{display:flex;align-items:center;gap:4px}
+.mall-local-actions button{display:grid;place-items:center;width:26px;height:26px;border:1px solid #dbe3e8;border-radius:5px;background:#fff;color:#58707f;cursor:pointer;padding:0}
+.mall-local-actions button:hover:not(:disabled){border-color:#b9dcd9;background:#eef8f7;color:#0f8a86}
+.mall-local-actions button:disabled{opacity:.4;cursor:not-allowed}
+.mall-local-actions .digital-icon-danger{border-color:#f0dada;color:#b4453c}
+.mall-local-actions .digital-icon-danger:hover:not(:disabled){border-color:#e1b3ad;background:#fdf2f1;color:#a1372f}
+.mall-local-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 12px 14px;border-top:1px solid #edf0f2;background:#fcfdfe}
+.mall-local-fields label{display:block;margin:0}
+.mall-local-fields .mall-local-wide{grid-column:1/-1;min-width:0}
+.mall-local-fields .digital-image-field{margin:0}
+.mall-local-fields select{display:block;width:100%;margin-top:5px;padding:9px 10px;border:1px solid #d5dce2;border-radius:4px;background:#fff;color:#25313a;font:inherit;font-size:11px}
+.mall-local-fields select:focus{outline:2px solid #dff4f2;border-color:#19aaa6}
+.mall-local-link{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.mall-local-link label{min-width:0}
+.mall-color-row{display:flex;align-items:center;gap:8px;margin-top:5px}
+.mall-color-row input[type="color"]{width:38px;height:34px;margin:0;padding:2px;border:1px solid #d5dce2;border-radius:5px;background:#fff;cursor:pointer;flex-shrink:0}
+.mall-color-row input:not([type="color"]){margin-top:0;flex:1;min-width:0;max-width:120px}
+.mall-local-swatches{display:flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.mall-local-swatches button{width:16px;height:16px;padding:0;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #d5dce2;cursor:pointer}
+.mall-local-swatches button.selected{box-shadow:0 0 0 2px #0c233f}
+.mall-restaurant-add{margin-top:12px}
+@media(max-width:700px){.mall-local-fields,.mall-local-link{grid-template-columns:1fr}.mall-local-info small{white-space:normal}.mall-color-row{flex-wrap:wrap}.mall-local-swatches{margin-left:0;justify-content:flex-start}.mall-local-flag{display:none}}
