@@ -130,8 +130,28 @@ if (str_starts_with($path,'/api/admin/digital-pages')) {
     foreach([$logo,$cover] as $imageUrl)if($imageUrl!==''&&!$validImagePath($imageUrl))json_response(['message'=>'Las imágenes deben usar una URL HTTP(S) o una ruta que empiece por / (máx. 500 caracteres)'],422);
     if(isset($content['accent_color'])&&!preg_match('/^#[0-9a-fA-F]{6}$/',(string)$content['accent_color']))$content['accent_color']='';
     $publicValue=$d['is_public']??$page['is_public'];if(!in_array($publicValue,[0,1,'0','1',false,true],true))json_response(['message'=>'El estado de publicación no es válido'],422);$public=in_array($publicValue,[1,'1',true],true)?1:0;
+    $warnings=[];
+    if($page['page_type']==='mall'&&is_array($content['restaurants']??null)){
+     foreach($content['restaurants'] as $localIndex=>$local){
+      $localName=trim((string)($local['name']??''));
+      $localUrl=trim((string)($local['url']??''));
+      if($localUrl!==''&&!preg_match('#^https?://#i',$localUrl)&&!(str_starts_with($localUrl,'/')&&!str_starts_with($localUrl,'/p/'))){
+       $slug=trim((string)preg_replace('#^/p/#','',$localUrl),'/');
+       if($slug===''||!preg_match('#^[a-z0-9-]+$#',$slug))json_response(['message'=>'El enlace de “'.($localName?:('local '.($localIndex+1))).'” no es válido. Usa el slug de una página o una URL completa.'],422);
+       $targetQuery=db()->prepare('SELECT is_public FROM digital_pages WHERE slug=?');$targetQuery->execute([$slug]);$targetPage=$targetQuery->fetch();
+       if(!$targetPage)json_response(['message'=>'El enlace de “'.($localName?:('local '.($localIndex+1))).'” apunta a una página que no existe.'],422);
+       if((int)$targetPage['is_public']!==1)json_response(['message'=>'El enlace de “'.($localName?:('local '.($localIndex+1))).'” apunta a una página que no es pública.'],422);
+      }
+      $localLogo=trim((string)($local['logo_url']??''));
+      if($localLogo!==''&&!str_starts_with($localLogo,'/')){
+       $copied=copy_remote_image_to_uploads($localLogo);
+       if($copied!==null){$content['restaurants'][$localIndex]['logo_url']=$copied;}
+       else{$warnings[]='No se pudo copiar el logo de “'.($localName?:('local '.($localIndex+1))).'” al servidor. Revisa que la imagen cargue.';}
+      }
+     }
+    }
     $pdo->prepare('UPDATE digital_pages SET title=?,subtitle=?,logo_url=?,cover_url=?,content=?,is_public=? WHERE id=?')->execute([$title,$subtitle===''?null:$subtitle,$logo===''?null:$logo,$cover===''?null:$cover,json_encode($content,JSON_UNESCAPED_UNICODE),$public,$pageId]);
-    audit($admin['id'],'updated','digital_page',$pageId,['title'=>$title,'is_public'=>$public]);json_response(['message'=>'Página digital actualizada']);
+    audit($admin['id'],'updated','digital_page',$pageId,['title'=>$title,'is_public'=>$public]);json_response(['message'=>'Página digital actualizada','content'=>$content,'logo_url'=>$logo,'cover_url'=>$cover,'warnings'=>$warnings]);
    }
    if($method==='DELETE'){
     $pdo->beginTransaction();table_purge_page($pdo,$pageId);$pdo->prepare('DELETE FROM digital_pages WHERE id=?')->execute([$pageId]);audit($admin['id'],'deleted','digital_page',$pageId,['slug'=>$page['slug'],'title'=>$page['title']]);$pdo->commit();json_response(['message'=>'Página digital eliminada']);

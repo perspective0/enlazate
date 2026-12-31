@@ -830,6 +830,11 @@ function ImageUploadField({
           ? "Se recorta en cuadrado. También puedes pegar una URL."
           : "Se recorta en horizontal (1200 × 630). También puedes pegar una URL."}
       </small>
+      {value && previewFailed && (
+        <small className="digital-image-error">
+          La imagen no carga. Revisa la URL o sube una imagen.
+        </small>
+      )}
       {error && <small className="digital-image-error">{error}</small>}
     </div>
   );
@@ -1277,6 +1282,24 @@ function CreateDigitalPage({
   );
 }
 
+function manageSnapshot(values: {
+  title: string;
+  subtitle: string;
+  logoUrl: string;
+  coverUrl: string;
+  content: PageContent;
+  published: boolean;
+}) {
+  return JSON.stringify([
+    values.title,
+    values.subtitle,
+    values.logoUrl,
+    values.coverUrl,
+    values.content,
+    values.published,
+  ]);
+}
+
 function ManagePage({
   api,
   csrf,
@@ -1314,6 +1337,7 @@ function ManagePage({
   const [itemCategory, setItemCategory] = useState<number | null>(null);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [deletePageConfirm, setDeletePageConfirm] = useState(false);
+  const [baseline, setBaseline] = useState("");
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -1326,13 +1350,25 @@ function ManagePage({
       item.items = item.items || [];
       item.categories = item.categories || [];
       item.category_count = item.categories.length;
+      const itemContent = pageContent(item);
+      const itemPublished = isPublic(item);
       setPage(item);
       setTitle(item.title);
       setSubtitle(item.subtitle || "");
       setLogoUrl(item.logo_url || "");
       setCoverUrl(item.cover_url || "");
-      setContent(pageContent(item));
-      setPublished(isPublic(item));
+      setContent(itemContent);
+      setPublished(itemPublished);
+      setBaseline(
+        manageSnapshot({
+          title: item.title,
+          subtitle: item.subtitle || "",
+          logoUrl: item.logo_url || "",
+          coverUrl: item.cover_url || "",
+          content: itemContent,
+          published: itemPublished,
+        }),
+      );
       onUpdated(item);
     } catch (reason) {
       setError(
@@ -1372,13 +1408,43 @@ function ManagePage({
           );
           return;
         }
+        const localUrl = String(local.url || "");
+        if (
+          pages.length > 0 &&
+          !/^https?:\/\//i.test(localUrl) &&
+          !(localUrl.startsWith("/") && !localUrl.startsWith("/p/"))
+        ) {
+          const slug = localUrl
+            .replace(/^\/p\//, "")
+            .replace(/^\/+|\/+$/g, "");
+          const target = pages.find((item) => item.slug === slug);
+          if (!target) {
+            setMallFocus({ index, nonce: Date.now() });
+            setError(
+              `El enlace de “${local.name}” apunta a una página que no existe. Usa el slug o elige una página de la lista.`,
+            );
+            return;
+          }
+          if (!isPublic(target)) {
+            setMallFocus({ index, nonce: Date.now() });
+            setError(
+              `El enlace de “${local.name}” apunta a una página que no es pública.`,
+            );
+            return;
+          }
+        }
       }
     }
     setSaving(true);
     setError("");
     setNotice("");
     try {
-      await request(
+      const result = await request<{
+        content?: PageContent;
+        logo_url?: string | null;
+        cover_url?: string | null;
+        warnings?: string[];
+      }>(
         api,
         pagePath,
         {
@@ -1394,19 +1460,54 @@ function ManagePage({
         },
         csrf,
       );
+      const savedContent =
+        result && result.content && typeof result.content === "object"
+          ? result.content
+          : nextContent;
+      const savedLogo =
+        result && "logo_url" in result
+          ? cleanUrl(String(result.logo_url || ""))
+          : nextLogo;
+      const savedCover =
+        result && "cover_url" in result
+          ? cleanUrl(String(result.cover_url || ""))
+          : nextCover;
+      const cleanTitle = title.trim();
+      const cleanSubtitle = subtitle.trim();
       const updated = {
         ...page,
-        title: title.trim(),
-        subtitle: subtitle.trim() || null,
-        logo_url: nextLogo || null,
-        cover_url: nextCover || null,
-        content: nextContent,
+        title: cleanTitle,
+        subtitle: cleanSubtitle || null,
+        logo_url: savedLogo || null,
+        cover_url: savedCover || null,
+        content: savedContent,
         is_public: published ? 1 : 0,
       };
-      setContent(nextContent);
+      setTitle(cleanTitle);
+      setSubtitle(cleanSubtitle);
+      setLogoUrl(savedLogo);
+      setCoverUrl(savedCover);
+      setContent(savedContent);
       setPage(updated);
       onUpdated(updated);
-      setNotice("Cambios de la página guardados.");
+      setBaseline(
+        manageSnapshot({
+          title: cleanTitle,
+          subtitle: cleanSubtitle,
+          logoUrl: savedLogo,
+          coverUrl: savedCover,
+          content: savedContent,
+          published,
+        }),
+      );
+      const warnings = Array.isArray(result?.warnings)
+        ? result.warnings.filter(Boolean)
+        : [];
+      setNotice(
+        warnings.length
+          ? `Cambios guardados. ${warnings.join(" ")}`
+          : "Cambios de la página guardados.",
+      );
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -1629,6 +1730,28 @@ function ManagePage({
     content.business_links && typeof content.business_links === "object"
       ? (content.business_links as BusinessLinks)
       : {};
+  const dirty =
+    !loading &&
+    baseline !== "" &&
+    manageSnapshot({ title, subtitle, logoUrl, coverUrl, content, published }) !==
+      baseline;
+  const closeManage = () => {
+    if (
+      dirty &&
+      !window.confirm("Tienes cambios sin guardar. ¿Cerrar de todos modos?")
+    )
+      return;
+    onClose();
+  };
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
   return (
     <div className="modal-backdrop digital-pages-backdrop digital-manage-backdrop">
       <section
@@ -1640,7 +1763,7 @@ function ManagePage({
         <button
           type="button"
           className="modal-close"
-          onClick={onClose}
+          onClick={closeManage}
           aria-label="Cerrar gestión"
         >
           <X size={18} />
@@ -1673,7 +1796,18 @@ function ManagePage({
                   <i />
                   {published ? "Pública" : "Borrador"}
                 </span>
-                <a href={`${window.location.origin}/p/${page.slug}`}>
+                <a
+                  href={`${window.location.origin}/p/${page.slug}`}
+                  onClick={(event) => {
+                    if (
+                      dirty &&
+                      !window.confirm(
+                        "Tienes cambios sin guardar. ¿Abrir la página de todos modos?",
+                      )
+                    )
+                      event.preventDefault();
+                  }}
+                >
                   <ExternalLink size={13} /> Ver página
                 </a>
               </div>
@@ -2608,6 +2742,7 @@ function MallRestaurantEditor({
   focus?: { index: number; nonce: number } | null;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [brokenLogos, setBrokenLogos] = useState<string[]>([]);
   const focusNonce = focus?.nonce;
   useEffect(() => {
     if (!focus || focusNonce === undefined) return;
@@ -2618,7 +2753,9 @@ function MallRestaurantEditor({
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 60);
   }, [focusNonce]);
-  const linkablePages = pages.filter((page) => page.page_type !== "mall");
+  const linkablePages = pages.filter(
+    (page) => page.page_type !== "mall" && isPublic(page),
+  );
   const update = (index: number, key: string, value: any) =>
     onChange(
       restaurants.map((restaurant, position) =>
@@ -2719,6 +2856,10 @@ function MallRestaurantEditor({
               : "";
             const open = openIndex === index;
             const needs = !name || !url;
+            const logoUrl = restaurant?.logo_url
+              ? cleanUrl(String(restaurant.logo_url))
+              : "";
+            const logoBroken = logoUrl !== "" && brokenLogos.includes(logoUrl);
             const linkLabel = url
               ? /^https?:\/\//i.test(url)
                 ? "Enlace externo"
@@ -2748,16 +2889,28 @@ function MallRestaurantEditor({
                           : undefined
                       }
                     >
-                      {restaurant?.logo_url ? (
+                      <span className="mall-local-monogram">
+                        {localInitials(name)}
+                      </span>
+                      {logoUrl !== "" && (
                         <img
-                          src={cleanUrl(restaurant.logo_url)}
+                          src={logoUrl}
                           alt=""
                           onError={(event) => {
                             event.currentTarget.style.display = "none";
+                            setBrokenLogos((current) =>
+                              current.includes(logoUrl)
+                                ? current
+                                : [...current, logoUrl],
+                            );
+                          }}
+                          onLoad={(event) => {
+                            event.currentTarget.style.display = "";
+                            setBrokenLogos((current) =>
+                              current.filter((item) => item !== logoUrl),
+                            );
                           }}
                         />
-                      ) : (
-                        localInitials(name)
                       )}
                     </span>
                     <span className="mall-local-info">
@@ -2769,6 +2922,9 @@ function MallRestaurantEditor({
                       </small>
                     </span>
                     {needs && <span className="mall-local-flag">Pendiente</span>}
+                    {logoBroken && (
+                      <span className="mall-local-flag">Logo no carga</span>
+                    )}
                     <ChevronDown size={15} className="mall-local-chevron" />
                   </button>
                   <div className="mall-local-actions">

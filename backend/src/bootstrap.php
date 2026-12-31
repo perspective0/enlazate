@@ -202,6 +202,52 @@ function require_staff_page(array $admin, int $pageId): void {
 }
 function valid_destination(mixed $value): string { $url=trim((string)$value); if ($url==='' || strlen($url)>2048 || !filter_var($url,FILTER_VALIDATE_URL)) json_response(['message'=>'El destino no es una URL válida'],422); $scheme=strtolower((string)parse_url($url,PHP_URL_SCHEME)); if (!in_array($scheme,['http','https'],true)) json_response(['message'=>'Solo se permiten destinos HTTP o HTTPS'],422); if (preg_match('/[\x00-\x1F\x7F]/',$url) || preg_match('/^(javascript|data|vbscript):/i',$url)) json_response(['message'=>'Destino no permitido'],422); return $url; }
 function public_qr_url(string $publicId): string { $base=rtrim(getenv('QR_BASE_URL') ?: ((getenv('APP_URL') ?: 'http://localhost:8080').'/r'),'/'); return $base.'/'.$publicId; }
+// Copia una imagen externa al servidor y devuelve su ruta local (/uploads/...).
+// Devuelve null si la descarga o el tipo de archivo fallan.
+function copy_remote_image_to_uploads(string $url): ?string {
+ $url = trim($url);
+ if ($url === '' || !preg_match('#^https?://#i', $url)) return null;
+ $parts = parse_url($url);
+ $host = strtolower((string)($parts['host'] ?? ''));
+ $path = (string)($parts['path'] ?? '');
+ if ($host === '') return null;
+ $selfHosts = array_filter([
+  strtolower((string)parse_url((string)getenv('APP_URL'), PHP_URL_HOST)),
+  strtolower((string)($_SERVER['HTTP_HOST'] ?? '')),
+ ]);
+ if (in_array($host, $selfHosts, true) && (str_starts_with($path, '/uploads/') || str_starts_with($path, '/muestras/'))) return $url;
+ if ($host === 'localhost' || (filter_var($host, FILTER_VALIDATE_IP) && !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE))) return null;
+ $binary = null;
+ if (function_exists('curl_init')) {
+  $ch = curl_init($url);
+  curl_setopt_array($ch, [
+   CURLOPT_RETURNTRANSFER => true,
+   CURLOPT_FOLLOWLOCATION => true,
+   CURLOPT_MAXREDIRS => 3,
+   CURLOPT_CONNECTTIMEOUT => 5,
+   CURLOPT_TIMEOUT => 8,
+   CURLOPT_MAXFILESIZE => 5242880,
+   CURLOPT_USERAGENT => 'ENLAZATE/1.0',
+  ]);
+  $data = curl_exec($ch);
+  $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+  curl_close($ch);
+  if (is_string($data) && $status >= 200 && $status < 300 && strlen($data) > 0 && strlen($data) <= 5242880) $binary = $data;
+ } else {
+  $context = stream_context_create(['http' => ['timeout' => 8, 'follow_location' => 1, 'max_redirects' => 3, 'user_agent' => 'ENLAZATE/1.0']]);
+  $data = @file_get_contents($url, false, $context, 0, 5242881);
+  if (is_string($data) && strlen($data) > 0 && strlen($data) <= 5242880) $binary = $data;
+ }
+ if ($binary === null) return null;
+ $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($binary);
+ $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'image/avif' => 'avif'];
+ if (!isset($extensions[$mime])) return null;
+ $dir = dirname(__DIR__) . '/uploads';
+ if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) return null;
+ $storage = bin2hex(random_bytes(16)) . '-logo.' . $extensions[$mime];
+ if (@file_put_contents($dir . '/' . $storage, $binary) === false) return null;
+ return '/uploads/' . $storage;
+}
 // Limpia URLs guardadas: quita la doble barra tras el dominio y al inicio de rutas.
 function normalize_asset_urls(mixed $value): mixed {
  if (is_array($value)) { foreach ($value as $key => $item) $value[$key] = normalize_asset_urls($item); return $value; }
