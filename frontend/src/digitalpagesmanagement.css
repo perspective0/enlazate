@@ -135,4 +135,4 @@
 .mall-local-swatches button{width:16px;height:16px;padding:0;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #d5dce2;cursor:pointer}
 .mall-local-swatches button.selected{box-shadow:0 0 0 2px #0c233f}
 .mall-restaurant-add{margin-top:12px}
-@media(max-width:700px){.mall-local-fields,.mall-local-link{grid-template-columns:1fr}.mall-local-info small{white-space:normal}.mall-color-row{flex-wrap:wrap}.mall-local-swatches{margin-left:0;justify-content:flex-start}.mall-local-flag{display:none}}
+@media(max-width:700px){.mall-local-fields,.mall-local-link{grid-template-columns:1fr}.mall-local-summary{flex-wrap:wrap;row-gap:7px}.mall-local-toggle{flex-basis:100%}.mall-local-actions{width:100%;justify-content:flex-end;padding-left:44px}.mall-local-info small{white-space:normal}.mall-color-row{flex-wrap:wrap}.mall-local-swatches{margin-left:0;justify-content:flex-start}.mall-local-flag{display:none}}
